@@ -1,6 +1,6 @@
 # Live Auction: plan
 
-Last updated: 2026-12-27. Status: **waiting for Mohammed's approval. Nothing is built yet.**
+Last updated: 2026-12-27. Status: **approved. Step 1 is built. `dev.bat` added. In progress: step 2, design tokens.**
 
 A real-time auction site where many people bid on the same object at once. Everyone sees the same price and the same clock, and the server decides who won. It is a portfolio piece, so it uses play money, a guest can bid within seconds, and the hard parts are visible to a visitor, not hidden in the code.
 
@@ -17,7 +17,8 @@ Contents: [1 Rules](#1-project-rules) · [2 Scope](#2-scope) · [3 Tech stack](#
 5. **Interaction:** every section responds to the mouse: click, hover, double click, drag and drop (section 7).
 6. **Docker only:** nothing is installed or run on the PC except Docker (section 9).
 7. **Ponytail:** the smallest complete solution. No dependency, option or abstraction without a present need.
-8. **No AI slop:** every screen must pass the checklist in section 5.
+8. **Secure sockets:** every WebSocket connection and every channel is authenticated (section 8).
+9. **No AI slop:** every screen must pass the checklist in section 5.
 
 Folder: `E:\Calude Work\Live Auction`. Repo: https://github.com/mokraizem/Live-Auction.git
 
@@ -78,7 +79,7 @@ lib/            bid rules and message shapes used by both sides
 db/             numbered .sql migrations and seed lots
 public/lots/    photos and 3D models, with credits
 tests/          Vitest and Playwright
-Dockerfile  compose.yaml  Caddyfile  plan.md
+Dockerfile  compose.yaml  Caddyfile  dev.bat  plan.md
 ```
 
 ---
@@ -298,7 +299,23 @@ Loading, empty, reconnecting (last known price, marked as old, bidding disabled)
 - `lots`: id, title, story, category, photos, model, start price, step, current price, leader, ends at, status, version
 - `bids`: id (made by the browser, unique), lot, guest, amount, time
 
-Money is stored in whole cents. The guest's secret is kept in a cookie that page scripts cannot read. The server limits each guest to 5 bids per second and checks where socket connections come from.
+Money is stored in whole cents.
+
+### Socket security
+
+There is no such thing as an unauthenticated socket here. No system can be proven 100% secure, so each rule below gets its own test, including attempts to break it.
+
+1. **Session first.** The site gives every visitor a session before the page opens a socket: a long random secret in a cookie that page scripts cannot read, that is never sent from other sites, and that is sent only over HTTPS in production. The database keeps only a hash of it.
+2. **Checked at connection.** No valid session, no socket. Identity comes only from that session. A name or guest id sent in a message is ignored.
+3. **Checked per channel.** Joining a lot's channel is a request the server approves or refuses. The browser cannot name channels itself. Personal notices, such as "you were outbid", go to a channel only that guest's sockets are in.
+4. **Checked per action.** Watching needs a session. Bidding also needs a name and paddle number. Session expiry is checked again on every bid.
+5. **Encrypted.** `wss://` only in production. Plain `ws://` is used only on this PC.
+6. **Own pages only.** Connections from any other site, or with no origin, are refused.
+7. **Strict messages.** Unknown messages and wrong shapes are refused with Zod. A message can be at most 4 KB.
+8. **Limits.** 5 bids per second per guest, plus caps on sockets per guest and new connections per address.
+9. **Ending a session** disconnects all its sockets at once.
+
+Rule 6 and the size limit are in place since step 1. The rest arrive in step 3, before any bid can be placed.
 
 **Demo bidders** use the same bid function as people, each with a private limit so they stop. They bid less when several real people are in the room.
 
@@ -314,20 +331,28 @@ Only Docker Desktop is needed on the PC. No Node, no npm, no Postgres.
 | `web` | Next.js |
 | `realtime` | Socket.IO, auction closing, demo bidders |
 | `db` | `postgres:18-alpine` with a named volume. Not reachable from outside Docker. |
-| `migrate` | Applies SQL files and sample lots, then exits |
-| `test` | Vitest and Playwright. Runs only when asked. |
+| `migrate` (from step 3) | Applies SQL files and sample lots, then exits |
+| `test` (from step 3) | Vitest and Playwright. Runs only when asked. |
 
-- One `Dockerfile` with separate dev and production stages. Both app services share it.
-- `docker compose watch` copies edits into the containers. File polling is on, because change events do not reliably cross from Windows into Docker.
+- One `Dockerfile`, shared by both app services. The production stage is added in step 9.
+- `docker compose up --watch` copies edits into the containers. The files then change inside Linux, so Next.js and Node notice without polling.
+- The site is reachable only from this PC (`127.0.0.1`).
 - `node_modules` stays inside the image and never appears on `E:`.
 - Production containers run as a non-root user and have health checks.
 - Secrets live in `.env`, which is not committed. `.env.example` is.
 
-```
-docker compose watch                  # work on the site
-docker compose run --rm test          # run the tests
-docker compose down                   # stop, keep the data
-```
+`dev.bat` wraps the commands, run from the project folder (in PowerShell, `.\dev up`):
+
+| Command | What it does |
+|---|---|
+| `dev up` | Run everything and show the output. Ctrl+C stops it. |
+| `dev start` | Run everything in the background. |
+| `dev down` | Stop and remove the containers. The data is kept. |
+| `dev restart` | Down, then start. |
+| `dev status`, `dev logs` | See what is running, follow the output. |
+| `dev test` | Run the checks: types now, all tests from step 3. |
+| `dev db` | Open a database prompt. |
+| `dev reset` | Also delete the data. Asks first. |
 
 ---
 
@@ -336,9 +361,9 @@ docker compose down                   # stop, keep the data
 Each step ends with something you can open or run, the git commands, and an update to this file.
 
 - [x] **0. Research and plan**
-- [ ] **1. Docker base.** All services start, and an empty page loads at localhost:8080 with a working socket.
+- [x] **1. Docker base.** All services start, and an empty page loads at localhost:8080 with a working socket.
 - [ ] **2. Design tokens.** Colors, type, spacing, glass, buttons and a lot card on one test page, light and dark. **You approve the look here, before any section is built.**
-- [ ] **3. Bidding core.** Tables, bid function, closing. Test: 50 bids at the same instant give one correct winner. Test: restart mid-auction, and it still closes on time.
+- [ ] **3. Bidding core.** Tables, bid function, closing. Test: 50 bids at the same instant give one correct winner. Test: restart mid-auction, and it still closes on time. **Socket security:** sessions, channel checks and limits, with a test for each rule.
 - [ ] **4. Lot page.** Join, paddle, price, clock, history, reconnecting. Test: two browsers bidding against each other.
 - [ ] **5. Home page.** All seven sections, working without scroll effects or 3D.
 - [ ] **6. Demo bidders, watch tray, results.**
@@ -354,8 +379,6 @@ Motion is used from step 4, since the paddle needs it. The heavier scroll and 3D
 
 | Point | Current assumption | When it is settled |
 |---|---|---|
-| Stack | Section 3 | Now |
-| What is sold | Old mechanical and electronic objects | Now |
 | 3D models | Two or three free-to-use models. **Not found yet.** If none are good enough, we model one simple object ourselves. | Before step 7 |
 | Photos | Wikimedia Commons or Unsplash, each licence checked and credited | Step 2 |
 | Number typeface | Compared on a real price | Step 2 |

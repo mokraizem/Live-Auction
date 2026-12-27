@@ -1,0 +1,51 @@
+name: live-auction
+
+x-app: &app
+  build: .
+  image: live-auction-app
+  init: true
+  develop:
+    watch:
+      - action: rebuild
+        path: package-lock.json
+      - action: sync
+        path: .
+        target: /app
+        ignore: [.env, .sync.pid, .git, .next, node_modules]
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    ports: ["127.0.0.1:8080:8080"]
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro"]
+    depends_on: [web, realtime]
+
+  web:
+    <<: *app
+    command: npm run web
+
+  realtime:
+    <<: *app
+    command: npm run realtime
+    environment:
+      DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD}@db:5432/auction
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3001/healthz"]
+      interval: 10s
+      start_period: 10s
+    depends_on:
+      db: { condition: service_healthy }
+
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: auction
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Copy .env.example to .env first}
+    volumes: ["db:/var/lib/postgresql"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "auction"]
+      interval: 3s
+      retries: 20
+
+volumes:
+  db:
