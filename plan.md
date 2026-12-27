@@ -1,0 +1,374 @@
+# Live Auction: plan
+
+Last updated: 2026-12-27. Status: **waiting for Mohammed's approval. Nothing is built yet.**
+
+A real-time auction site where many people bid on the same object at once. Everyone sees the same price and the same clock, and the server decides who won. It is a portfolio piece, so it uses play money, a guest can bid within seconds, and the hard parts are visible to a visitor, not hidden in the code.
+
+Contents: [1 Rules](#1-project-rules) · [2 Scope](#2-scope) · [3 Tech stack](#3-tech-stack) · [4 Design system](#4-design-system) · [5 Not AI slop](#5-not-ai-slop) · [6 Animation](#6-animation-who-owns-what) · [7 Front end, section by section](#7-front-end-section-by-section) · [8 Real-time rules](#8-real-time-rules) · [9 Docker](#9-docker) · [10 Build steps](#10-build-steps) · [11 Open points](#11-open-points) · [12 Sources](#12-sources)
+
+---
+
+## 1. Project rules
+
+1. **Git:** Claude never runs a git command. Every step ends with the commands for Mohammed to run.
+2. **Plan first:** this file is the source of truth. A decision that changes gets changed here first.
+3. **Design:** cards, spacing and borders follow Apple's current design system (section 4).
+4. **Animation:** Anime.js, Motion, GSAP, Lenis and Three.js are all used, each where it fits best (section 6).
+5. **Interaction:** every section responds to the mouse: click, hover, double click, drag and drop (section 7).
+6. **Docker only:** nothing is installed or run on the PC except Docker (section 9).
+7. **Ponytail:** the smallest complete solution. No dependency, option or abstraction without a present need.
+8. **No AI slop:** every screen must pass the checklist in section 5.
+
+Folder: `E:\Calude Work\Live Auction`. Repo: https://github.com/mokraizem/Live-Auction.git
+
+---
+
+## 2. Scope
+
+**In the first version**
+
+- Join as a guest: pick a name, get a paddle number, bid. No email or password.
+- Live lots with a shared price, countdown, bid history and viewer count.
+- Demo bidders, always labelled "demo", so a lone visitor still sees a live room.
+- A watch tray: drag lots in, get told when you are outbid or time is short.
+- Results: what sold, for how much, and how the bidding went.
+- "Two bids, one instant": an interactive section showing how simultaneous bids are settled.
+- "Cut my connection": a button that drops the socket so visitors can watch the page recover.
+
+**Left out until you ask for it**
+
+Real payments, email accounts, selling your own items, chat, an admin panel, automatic max bids, several languages.
+
+**What is sold (proposal):** old mechanical and electronic objects such as cameras, radios, typewriters and clocks. They photograph well, have parts worth turning around in 3D, and give the site a subject of its own. 12 lots, real photos, credited.
+
+---
+
+## 3. Tech stack
+
+Versions are the current releases checked on 2026-12-27. They get pinned exactly.
+
+| Part | Choice | Why |
+|---|---|---|
+| Front end | Next.js 16.5.3, React 19.3.1 | Lot pages arrive as finished HTML, so they load fast and share well. |
+| Language | TypeScript 6.0.3 | Version 7 is out, but the Next.js docs still mark the build check it relies on as experimental. No benefit at this size. |
+| Styling | CSS Modules and CSS variables | Nested corner radii are one `calc()`. No framework defaults to fight, no dependency. |
+| Real-time | Socket.IO 4.8.4 in its own Node process | Rooms, acknowledgements and reconnection built in. |
+| Database | PostgreSQL 18 | Row locks are what make bidding correct. |
+| Database access | `postgres` 4.4.0 with plain SQL files | The locking query is the heart of the project, so it should be readable, not hidden in an ORM. |
+| Input checks | Zod 4.6.7 | Every socket message is validated on the server. |
+| Tests | Vitest 5.1.2, Playwright 1.66.1 | Vitest for bid rules against real Postgres. Playwright for two browsers bidding against each other. |
+| Entry point | Caddy | Puts the site and the socket on one address, so login cookies work without cross-origin setup. |
+| Runtime | Node 26 LTS, in Docker | |
+
+**Why the socket server is separate from Next.js.** Socket.IO's Next.js guide needs a custom server, which turns off some Next.js optimizations and does not work with its standalone build output. Two processes avoid both, and restarting the site never drops a live auction.
+
+**Considered and not used**
+
+- **Redis:** needed only with more than one socket server. One is enough here. Socket.IO has an adapter for it if that changes.
+- **React Three Fiber:** there is one 3D viewer component. Plain Three.js does it with one less dependency.
+- **Tailwind, component kits:** their defaults are a large part of why sites look alike.
+
+**Folder layout:** one package, two entry points.
+
+```
+app/            Next.js pages and sections
+components/     shared UI (LotCard, PriceRoll, Countdown, WatchTray, ObjectViewer)
+realtime/       Socket.IO server, auction closer, demo bidders
+lib/            bid rules and message shapes used by both sides
+db/             numbered .sql migrations and seed lots
+public/lots/    photos and 3D models, with credits
+tests/          Vitest and Playwright
+Dockerfile  compose.yaml  Caddyfile  plan.md
+```
+
+---
+
+## 4. Design system
+
+### What Apple's current system says
+
+Liquid Glass arrived in June 2025 and was refined in iOS 27 and macOS 27 (June 2026). Apple's Layout page was last updated on 9 September 2026.
+
+- **Glass is for controls and navigation only.** Apple says plainly not to use it in the content layer, and to use it sparingly.
+- **Corners are concentric.** An inner radius equals the outer radius minus the padding between them.
+- **Three shapes:** fixed radius, capsule (radius is half the height), and concentric.
+- **Group with space first**, then container shapes or separator lines.
+- **Scroll edges blur instead of drawing a line** where floating controls pass over content.
+- **iOS 27 changes:** stronger diffusion behind glass, a darker edge around it, brighter highlights, and support for reduced transparency and increased contrast.
+- **Controls:** 44 × 44 hit area. About 12 of space around controls with a visible shape, about 24 around those without.
+- **One or two prominent buttons per view.** Every custom button needs a pressed state.
+- **Motion** must have a purpose, be brief, be cancellable, and never be the only way something is communicated.
+
+### Our tokens
+
+Apple publishes no spacing scale or card radius for websites. The scale below is ours, built around Apple's 12, 24 and 44.
+
+| Token | Value |
+|---|---|
+| Spacing | 4, 8, 12, 16, 24, 32, 48, 64, 96 px |
+| Page margin | 16 on phones, 24 on tablets, 48 on desktop |
+| Card | radius 28, padding 12, so the photo inside has radius 16 |
+| Panel and tray | radius 36, padding 12, so a card-like item inside has radius 24 |
+| Buttons, tags, header | capsule |
+| Minimum hit area | 44 × 44 |
+| Separator | 1 px, low-contrast, inset to line up with the text |
+
+```css
+.card  { --r: 28px; --pad: 12px; border-radius: var(--r); padding: var(--pad); }
+.card > .photo { border-radius: calc(var(--r) - var(--pad)); }
+```
+
+**Borders.** Cards have none. They separate from the page by background tone. Lists use inset separators. Only glass has an edge: a thin dark outer line and a light inner highlight, as in iOS 27.
+
+**Glass appears in three places only:** the header, the watch tray, and the bid bar on phones. It uses `backdrop-filter`. We do not imitate the light-bending effect, because it is costly and hurts legibility. With reduced transparency or increased contrast turned on, glass becomes a solid surface.
+
+**Type sizes** follow Apple's default iOS styles: 34/41, 28/34, 22/28, 20/25, 17/22, 15/20, 13/18, never below 11. The current price is the one exception and is much larger.
+
+**Typeface.** San Francisco may not be served as a web font under its licence as quoted on Apple's forum; an Apple engineer there points to `system-ui` instead. Text therefore uses `system-ui`. Prices, clocks and lot numbers use one self-hosted open-licence typeface with equal-width digits, so numbers do not jump. It gets chosen in step 2 by comparing candidates on a real price.
+
+**Color.** Mostly neutral, so the objects carry the color. Light and dark both supported.
+
+| Role | Color | Always paired with |
+|---|---|---|
+| Your paddle and the bid button | yellow, black text | the word "Bid" or your paddle number |
+| You are leading | green | check icon and "Leading" |
+| You were outbid | red | arrow icon and "Outbid" |
+| Closing soon | orange | the clock itself |
+
+Yellow means "you" and nothing else. Text contrast is at least 4.5:1.
+
+---
+
+## 5. Not AI slop
+
+Merriam-Webster made "slop" its 2025 word of the year: "digital content of low quality that is produced usually in quantity by means of artificial intelligence." In web design it means pages that look assembled from defaults: nothing in them was decided for this product.
+
+**Check every screen against this before calling it done**
+
+- [ ] No purple or indigo gradients, glowing blobs, or gradient text.
+- [ ] No centered headline with a small label above it and two buttons below.
+- [ ] No row of three identical icon cards. Not everything is in a card.
+- [ ] No single word in the headline set in italics, serif or another color.
+- [ ] No cream background with a big serif title, and no black background with one neon accent.
+- [ ] No emoji as icons, no colored stripe down the side of a card.
+- [ ] No fake reviews, invented statistics or made-up customer logos. Demo bidders say "demo".
+- [ ] No stock phrases such as "seamless", "elevate" or "unlock". Copy names real things: lot, bid, paddle, sold.
+- [ ] Photos are real objects with credits, not AI images.
+- [ ] Sections differ in layout because their content differs.
+- [ ] Every animation answers "what does this tell the visitor?" If nothing, it goes.
+- [ ] Swap the logo and the text: if it could be another company's site, redo it.
+
+**What makes it ours:** the paddle. You get a number when you join, and you bid by raising it.
+
+---
+
+## 6. Animation: who owns what
+
+The five libraries overlap, and two of them moving the same element will fight. So: **one element has one owner.**
+
+| Library | Owns | Does not do |
+|---|---|---|
+| **Lenis** 1.3.32 | Smooth wheel scrolling on the home page | The lot page. Bidding needs plain, instant scrolling. |
+| **GSAP** 3.15.1 | Scroll-driven scenes: hero hand-off and the pinned "Two bids" scene (ScrollTrigger, Draggable) | Buttons, lists, drawers |
+| **Motion** 15.0.3 | React interface state: rows changing order, items entering and leaving, the tray, drag to tray, the paddle | Scroll scenes |
+| **Anime.js** 5.1.0 | Small precise details: rolling digits, drawing the price line, the "Sold" stamp, the connection pulse | Layout or anything React adds and removes |
+| **Three.js** 0.188.0 | The object you can turn around, in the hero and on lots that have a model | Backgrounds, particles, decoration |
+
+**What the research changed**
+
+- **Anime.js 5.0 came out on 1 December 2026** with breaking changes. Most tutorials are for version 4, so we follow the official docs.
+- **GSAP is free, including every plugin.** Its licence is its own, not MIT. It bars building tools that compete with Webflow's animation builder, which does not affect us.
+- **Motion's paid tier (Motion+) is not needed.**
+- **Lenis respects reduced motion by default**, but does not support CSS scroll snapping, and anchor links must be switched on.
+- **Three.js:** we use `WebGLRenderer`. Its manual still calls the newer WebGPU renderer experimental and recommends WebGL for WebGL 2 apps.
+
+### Cost, measured
+
+Real minified and gzipped sizes, from a test bundle of only the parts we need:
+
+| Library | Size |
+|---|---|
+| Lenis | 7 KB |
+| Anime.js (animate, SVG, text, stagger) | 18 KB |
+| GSAP with ScrollTrigger and Draggable | 58 KB |
+| Motion for React | 61 KB |
+| Three.js with model loader | 158 KB |
+| Socket.IO client | 13 KB |
+
+All together that is about 315 KB, too much to load at once. So:
+
+1. **First load:** Motion and the socket client.
+2. **When the browser is idle:** Lenis and GSAP. The page scrolls normally until then.
+3. **When a section comes near:** Anime.js.
+4. **After the hero photo is showing:** Three.js. The photo stays until the model is ready. Phones on data saver keep the photo.
+
+### Performance rules
+
+- Animate only `transform` and `opacity`, except SVG line drawing.
+- GSAP's ticker also drives Lenis, so scrolling has one loop. Lenis's own `autoRaf` stays off.
+- Three.js draws a frame only when something changed, and stops when off screen. Pixel ratio is capped at 2. One 3D canvas per page.
+- 3D models are at most 1.5 MB each.
+- Every effect cleans up when its component leaves.
+- Bids never wait for an animation. The number changes first, then it animates.
+- **Reduced motion:** no pinning, no smooth scroll, no spin. Changes become short fades. Everything still works.
+- **Targets on a mid-range phone:** main content within 2.5 s, response to input under 200 ms, layout shift under 0.1.
+
+---
+
+## 7. Front end, section by section
+
+Everything done by dragging or double-clicking also has a button and works by keyboard. Touch is covered too. Where one click opens a page, double click is not used, because the two would conflict.
+
+### Home `/`
+
+| # | Section | What it shows | Mouse | Library |
+|---|---|---|---|---|
+| 1 | **Header** (glass capsule) | Logo, live lot count, your paddle, watch tray | Hover slides a highlight between items. Click opens. Drop a lot on the tray icon to watch it. | Motion |
+| 2 | **On the block** (hero) | The lot closing soonest: object, price, clock. No slogan. | Drag turns the object. Hover a part to name it. Double click zooms in, again to reset. Click "Bid". | Three.js, GSAP for the hand-off on scroll |
+| 3 | **In the room now** | Live lots in a sideways rail, varied sizes | Drag the rail. Hover shows the last three bids. Click opens. Drag a card up into the tray. | Motion |
+| 4 | **Closing board** | All lots as a dense list, soonest first, like a departures board | Click a column to sort. Hover shows the photo at the cursor. Drag a row to the tray. Rows move as clocks extend. | Motion for rows, Anime.js for digits |
+| 5 | **Two bids, one instant** | How the server picks a winner when bids collide | Drag two bids along a time line, then release to see which is accepted and why. Double click resets. Scroll walks through it. | GSAP |
+| 6 | **Just sold** | Recent results with their price climb | Move along the line to replay the bids. Click for the full history. Double click plays it back. | Anime.js |
+| 7 | **Footer** | Connection state, photo and model credits, source link | Hover shows the delay to the server. Click to ping. "Cut my connection" shows recovery. | Anime.js |
+
+Lenis covers the scrolling of the whole page.
+
+### Lot page `/lots/[id]`
+
+| # | Section | Mouse | Library |
+|---|---|---|---|
+| 1 | **Object viewer** | Drag to turn (3D) or pan (photo). Double click zooms. Hover marks details and flaws. | Three.js, or Motion for photos |
+| 2 | **Price and clock** | Hover shows the exact closing time and any extensions. Click switches between time left and closing time. | Anime.js |
+| 3 | **Paddle** | Drag the paddle up past the line to bid, or click "Bid $120". Drag back to cancel. Double click the amount to type your own. | Motion |
+| 4 | **Bid history** | New bids push in at the top. Hover a bidder to highlight all their bids. Click a bid to see it on the price line. | Motion |
+| 5 | **In the room** | Paddles of those watching. Hover for the name. Click to follow their bids. | Motion |
+| 6 | **Next lots** | Same rail as home, same behavior | Motion |
+
+On phones, price and bid button stay in a glass bar at the bottom.
+
+### Watch tray (opens over any page)
+
+Drag to reorder, drag out to remove, click to open, hover for the current price. Motion.
+
+### Results `/results`
+
+Filter by clicking a category. Hover a row for its price line. Click to open. Double click replays the bidding. Motion and Anime.js.
+
+### Join
+
+Opens the first time you bid, not on arrival. Type a name, and click or drag the number wheel to choose a free paddle number. Motion.
+
+### States every screen needs
+
+Loading, empty, reconnecting (last known price, marked as old, bidding disabled), lot closed while you watch, you won, you were outbid, bid rejected with the reason in plain words.
+
+---
+
+## 8. Real-time rules
+
+**The server decides everything.** The browser shows and asks.
+
+**Placing a bid,** in one database transaction:
+
+1. Lock the lot's row (`SELECT … FOR UPDATE`). A second bid on the same lot waits here. Other lots are unaffected.
+2. If this bid's id was already recorded, return the earlier answer. A retry never bids twice.
+3. Reject if the lot is closed by the database clock, the amount is under the minimum, or the bidder already leads.
+4. Save the bid, update the price, raise the lot's version number.
+5. If little time remains, extend the close.
+6. Commit, and only then tell the room.
+
+**Closing.** Once a second, the server closes lots that are past their time (`FOR UPDATE SKIP LOCKED`). The end time lives in the database, not in a timer in memory, so a restart loses nothing.
+
+**Late bids.** A bid in the last 15 seconds moves the close to 15 seconds after that bid. Demo lots last 5 to 10 minutes, then return, so there is always something live.
+
+**Clocks.** The server sends its own time along with the end time. The browser works out the difference and counts down from that, so a wrong PC clock does not matter.
+
+**Reconnecting.** On connect, the server sends the full current state of the lot. Updates carry the version number, and older ones are ignored.
+
+**Messages**
+
+| From browser | From server |
+|---|---|
+| `lot:join`, `lot:leave` | `lot:state` (full state) |
+| `bid:place` (bid id, lot, amount), answered with accepted or a reason | `bid:accepted`, `lot:extended`, `lot:closed`, `room:count` |
+
+**Tables**
+
+- `guests`: id, name, paddle number, secret (hashed), is demo
+- `lots`: id, title, story, category, photos, model, start price, step, current price, leader, ends at, status, version
+- `bids`: id (made by the browser, unique), lot, guest, amount, time
+
+Money is stored in whole cents. The guest's secret is kept in a cookie that page scripts cannot read. The server limits each guest to 5 bids per second and checks where socket connections come from.
+
+**Demo bidders** use the same bid function as people, each with a private limit so they stop. They bid less when several real people are in the room.
+
+---
+
+## 9. Docker
+
+Only Docker Desktop is needed on the PC. No Node, no npm, no Postgres.
+
+| Service | Job |
+|---|---|
+| `caddy` | http://localhost:8080. Sends `/socket.io` to `realtime`, the rest to `web`. |
+| `web` | Next.js |
+| `realtime` | Socket.IO, auction closing, demo bidders |
+| `db` | `postgres:18-alpine` with a named volume. Not reachable from outside Docker. |
+| `migrate` | Applies SQL files and sample lots, then exits |
+| `test` | Vitest and Playwright. Runs only when asked. |
+
+- One `Dockerfile` with separate dev and production stages. Both app services share it.
+- `docker compose watch` copies edits into the containers. File polling is on, because change events do not reliably cross from Windows into Docker.
+- `node_modules` stays inside the image and never appears on `E:`.
+- Production containers run as a non-root user and have health checks.
+- Secrets live in `.env`, which is not committed. `.env.example` is.
+
+```
+docker compose watch                  # work on the site
+docker compose run --rm test          # run the tests
+docker compose down                   # stop, keep the data
+```
+
+---
+
+## 10. Build steps
+
+Each step ends with something you can open or run, the git commands, and an update to this file.
+
+- [x] **0. Research and plan**
+- [ ] **1. Docker base.** All services start, and an empty page loads at localhost:8080 with a working socket.
+- [ ] **2. Design tokens.** Colors, type, spacing, glass, buttons and a lot card on one test page, light and dark. **You approve the look here, before any section is built.**
+- [ ] **3. Bidding core.** Tables, bid function, closing. Test: 50 bids at the same instant give one correct winner. Test: restart mid-auction, and it still closes on time.
+- [ ] **4. Lot page.** Join, paddle, price, clock, history, reconnecting. Test: two browsers bidding against each other.
+- [ ] **5. Home page.** All seven sections, working without scroll effects or 3D.
+- [ ] **6. Demo bidders, watch tray, results.**
+- [ ] **7. Motion and 3D.** Lenis, GSAP scenes, Anime.js details, Three.js viewer, reduced motion.
+- [ ] **8. Checks.** Speed targets, keyboard and screen reader, phone sizes, the slop checklist.
+- [ ] **9. Launch.** Production images, hosting, README with a short recording for the portfolio.
+
+Motion is used from step 4, since the paddle needs it. The heavier scroll and 3D work waits until the site is good without it.
+
+---
+
+## 11. Open points
+
+| Point | Current assumption | When it is settled |
+|---|---|---|
+| Stack | Section 3 | Now |
+| What is sold | Old mechanical and electronic objects | Now |
+| 3D models | Two or three free-to-use models. **Not found yet.** If none are good enough, we model one simple object ourselves. | Before step 7 |
+| Photos | Wikimedia Commons or Unsplash, each licence checked and credited | Step 2 |
+| Number typeface | Compared on a real price | Step 2 |
+| Hosting | Somewhere that runs Docker containers continuously | Step 9 |
+
+---
+
+## 12. Sources
+
+**Apple:** [Layout](https://developer.apple.com/design/human-interface-guidelines/layout) · [Materials](https://developer.apple.com/design/human-interface-guidelines/materials) · [Color](https://developer.apple.com/design/human-interface-guidelines/color) · [Typography](https://developer.apple.com/design/human-interface-guidelines/typography) · [Buttons](https://developer.apple.com/design/human-interface-guidelines/buttons) · [Motion](https://developer.apple.com/design/human-interface-guidelines/motion) · [Accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility) · [Get to know the new design system](https://developer.apple.com/videos/play/wwdc2025/356/) · [Liquid Glass in iOS 27, MacRumors](https://www.macrumors.com/2026/06/10/how-liquid-glass-is-changing-in-ios-27/) · [SF as a web font, Apple forum](https://developer.apple.com/forums/thread/127350)
+
+**Animation:** [Anime.js](https://animejs.com/) and its [changelog](https://animejs.com/changelog) · [Motion](https://motion.dev/) and its [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md) · [GSAP](https://gsap.com/) and its [licence](https://gsap.com/standard-license) · [Lenis](https://lenis.dev/) and its [README](https://github.com/darkroomengineering/lenis) · [Three.js](https://threejs.org/) and its [WebGPU page](https://threejs.org/manual/pages/webgpurenderer.html)
+
+**AI slop:** [Merriam-Webster's word of the year, PBS](https://www.pbs.org/newshour/nation/merriam-websters-word-of-the-year-for-2025-is-ais-slop) · [Signs of AI slop in UI design](https://supercharge.design/blog/60-signs-of-ai-slop-in-ui-design) · [Refero's anti-slop list](https://raw.githubusercontent.com/referodesign/refero_skill/f78b4eccf112d7a179b92afeafdd7e8684560ac2/references/anti-ai-slop.md)
+
+**Stack:** [Socket.IO with Next.js](https://socket.io/how-to/use-with-nextjs) · [Next.js in Docker](https://docs.docker.com/guides/nextjs/develop) · [Next.js `useTypeScriptCli`](https://nextjs.org/docs/app/api-reference/config/next-config-js/useTypeScriptCli) · [Auction bidding on Postgres](https://encore.dev/articles/marketplace-auction-bidding-backend)
