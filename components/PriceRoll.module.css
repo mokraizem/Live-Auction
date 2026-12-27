@@ -1,0 +1,21 @@
+.price {
+  font-family: var(--display);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.price > span:last-child {
+  display: inline-flex;
+}
+
+.digit {
+  overflow: hidden;
+  width: 1ch;
+  height: 1lh;
+}
+
+.digit span {
+  display: block;
+  text-align: center;
+}

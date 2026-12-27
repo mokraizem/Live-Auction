@@ -1,0 +1,85 @@
+/* Every color, size and radius on the site. The reasons are in plan.md, section 4. */
+:root {
+  color-scheme: light dark;
+
+  --page: light-dark(#f2f2f7, #1c1c1e);
+  --surface: light-dark(#ffffff, #2c2c2e);
+  --fill: light-dark(#e5e5ea, #3a3a3c);
+  --separator: light-dark(#d1d1d6, #48484a);
+  --ink: light-dark(#000000, #ffffff);
+  --ink-2: light-dark(#5c5c63, #aeaeb2);
+  --focus: light-dark(#1e6ef4, #5cb8ff);
+
+  /* Backdrop paper, one color per kind of object, the same in light and dark. Text on it is black. */
+  --camera: #5ab8f0;
+  --radio: #ff8fb1;
+  --lamp: #3cc7b2;
+  --toy: #ff7a59;
+  --flight: #b9db4a;
+
+  --you: #ffcc00; /* your paddle and your bid button, nothing else */
+  --on-you: #000000;
+  --leading: light-dark(#007a2c, #30d158);
+  --outbid: light-dark(#d70f26, #ff7a7d);
+  --closing: light-dark(#b34a00, #ffa056);
+
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+  --s7: 48px;
+  --s8: 64px;
+  --s9: 96px;
+  --margin: 16px;
+
+  --r-card: 28px;
+  --r-panel: 36px;
+  --pad: 12px;
+  --hit: 44px;
+
+  --font: system-ui, sans-serif;
+  --display: var(--wide), var(--font);
+  --large-title: 700 34px/41px var(--display);
+  --title-1: 700 28px/34px var(--display);
+  --title-2: 700 22px/28px var(--display);
+  --title-3: 600 20px/25px var(--font);
+  --headline: 600 17px/22px var(--font);
+  --body: 400 17px/22px var(--font);
+  --subhead: 400 15px/20px var(--font);
+  --footnote: 400 13px/18px var(--font);
+
+  --glass-fill: light-dark(rgb(255 255 255 / 0.62), rgb(44 44 46 / 0.6));
+  --glass-blur: blur(24px) saturate(1.8);
+  --glass-edge: 0 0 0 0.5px light-dark(rgb(0 0 0 / 0.22), rgb(0 0 0 / 0.7)),
+    inset 0 1px 0 light-dark(rgb(255 255 255 / 0.95), rgb(255 255 255 / 0.28)),
+    inset 0 -0.5px 0 light-dark(rgb(255 255 255 / 0.5), rgb(255 255 255 / 0.1)),
+    0 8px 28px rgb(0 0 0 / 0.14);
+}
+
+@media (min-width: 640px) {
+  :root {
+    --margin: 24px;
+  }
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --margin: 48px;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :root {
+    --glass-fill: var(--surface);
+    --glass-blur: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --ink-2: var(--ink);
+    --separator: light-dark(#6c6c70, #aeaeb2);
+  }
+}

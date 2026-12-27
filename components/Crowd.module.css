@@ -1,0 +1,50 @@
+.crowd {
+  display: flex;
+  justify-content: space-evenly;
+  margin: 0;
+  padding: 0;
+  z-index: 1;
+  height: 76px;
+  margin-top: -76px;
+  pointer-events: none; /* the gaps between paddles belong to the object behind */
+  list-style: none;
+}
+
+.paddle {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: clamp(44px, 11vw, 72px);
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  color: #000;
+  font: 800 clamp(15px, 3.6vw, 21px) / 1 var(--display);
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+/* The handle runs off the bottom edge of the stage. */
+.paddle::after {
+  position: absolute;
+  top: calc(100% - 4px);
+  width: 14px;
+  height: 160px;
+  background: #d9d9de;
+  content: "";
+}
+
+.name {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  z-index: 1;
+  padding: 4px 12px;
+  border-radius: 14px;
+  background: #000;
+  color: #fff;
+  font: var(--subhead);
+  white-space: nowrap;
+  pointer-events: none;
+}

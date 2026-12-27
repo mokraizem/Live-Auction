@@ -1,6 +1,6 @@
 # Live Auction: plan
 
-Last updated: 2026-12-27. Status: **approved. Step 1 is built. `dev.bat` added. In progress: step 2, design tokens.**
+Last updated: 2026-12-27. Status: **approved. Step 1 is built. Step 2 has a second, richer look at `/design` and waits for Mohammed's approval.**
 
 A real-time auction site where many people bid on the same object at once. Everyone sees the same price and the same clock, and the server decides who won. It is a portfolio piece, so it uses play money, a guest can bid within seconds, and the hard parts are visible to a visitor, not hidden in the code.
 
@@ -40,7 +40,7 @@ Folder: `E:\Calude Work\Live Auction`. Repo: https://github.com/mokraizem/Live-A
 
 Real payments, email accounts, selling your own items, chat, an admin panel, automatic max bids, several languages.
 
-**What is sold (proposal):** old mechanical and electronic objects such as cameras, radios, typewriters and clocks. They photograph well, have parts worth turning around in 3D, and give the site a subject of its own. 12 lots, real photos, credited.
+**What is sold:** old objects: a camera, a radio, lamps, a toy car, a pilot's helmet. Seven lots, each rendered from a free 3D model, so every one can be turned around. Credited on the page and in `public/lots/CREDITS.md`.
 
 ---
 
@@ -53,6 +53,7 @@ Versions are the current releases checked on 2026-12-27. They get pinned exactly
 | Front end | Next.js 16.5.3, React 19.3.1 | Lot pages arrive as finished HTML, so they load fast and share well. |
 | Language | TypeScript 6.0.3 | Version 7 is out, but the Next.js docs still mark the build check it relies on as experimental. No benefit at this size. |
 | Styling | CSS Modules and CSS variables | Nested corner radii are one `calc()`. No framework defaults to fight, no dependency. |
+| Icons | Phosphor 2.1.10 (MIT) | One family with outline and solid versions, and a real icon for each kind of object. Apple's SF Symbols may not be used on websites. |
 | Real-time | Socket.IO 4.8.4 in its own Node process | Rooms, acknowledgements and reconnection built in. |
 | Database | PostgreSQL 18 | Row locks are what make bidding correct. |
 | Database access | `postgres` 4.4.0 with plain SQL files | The locking query is the heart of the project, so it should be readable, not hidden in an ORM. |
@@ -125,9 +126,11 @@ Apple publishes no spacing scale or card radius for websites. The scale below is
 
 **Type sizes** follow Apple's default iOS styles: 34/41, 28/34, 22/28, 20/25, 17/22, 15/20, 13/18, never below 11. The current price is the one exception and is much larger.
 
-**Typeface.** San Francisco may not be served as a web font under its licence as quoted on Apple's forum; an Apple engineer there points to `system-ui` instead. Text therefore uses `system-ui`. Prices, clocks and lot numbers use one self-hosted open-licence typeface with equal-width digits, so numbers do not jump. It gets chosen in step 2 by comparing candidates on a real price.
+**Typeface.** San Francisco may not be served as a web font under its licence as quoted on Apple's forum; an Apple engineer there points to `system-ui` instead. Text therefore uses `system-ui`. Prices, clocks and lot numbers use one self-hosted open-licence typeface with equal-width digits, so numbers do not jump. It is Archivo at its widest, chosen over Archivo Condensed, Familjen Grotesk and Bricolage Grotesque on a real price: it reads like the number on an auction paddle. It is also used for headings, so the whole site speaks in the voice of the paddle. Cut down to basic Latin, it is 15 KB.
 
-**Color.** Mostly neutral, so the objects carry the color. Light and dark both supported.
+**Color.** The page and cards are neutral. Every object stands on a sheet of colored paper, as in a photographer's studio, and each kind of object has its own color: cameras sky blue, radios pink, lamps teal, toys coral, flying gear lime. The papers are the same in light and dark, with black text (8:1 or better). Light and dark both supported.
+
+**Icons** name the kind of object, the state of a bid and each action. They always come with text, except the watch eye, the close cross and the light and dark switch, which have a spoken label.
 
 | Role | Color | Always paired with |
 |---|---|---|
@@ -154,7 +157,7 @@ Merriam-Webster made "slop" its 2025 word of the year: "digital content of low q
 - [ ] No emoji as icons, no colored stripe down the side of a card.
 - [ ] No fake reviews, invented statistics or made-up customer logos. Demo bidders say "demo".
 - [ ] No stock phrases such as "seamless", "elevate" or "unlock". Copy names real things: lot, bid, paddle, sold.
-- [ ] Photos are real objects with credits, not AI images.
+- [ ] Pictures come from credited 3D models of real kinds of object, not from an image generator.
 - [ ] Sections differ in layout because their content differs.
 - [ ] Every animation answers "what does this tell the visitor?" If nothing, it goes.
 - [ ] Swap the logo and the text: if it could be another company's site, redo it.
@@ -173,7 +176,9 @@ The five libraries overlap, and two of them moving the same element will fight. 
 | **GSAP** 3.15.1 | Scroll-driven scenes: hero hand-off and the pinned "Two bids" scene (ScrollTrigger, Draggable) | Buttons, lists, drawers |
 | **Motion** 15.0.3 | React interface state: rows changing order, items entering and leaving, the tray, drag to tray, the paddle | Scroll scenes |
 | **Anime.js** 5.1.0 | Small precise details: rolling digits, drawing the price line, the "Sold" stamp, the connection pulse | Layout or anything React adds and removes |
-| **Three.js** 0.188.0 | The object you can turn around, in the hero and on lots that have a model | Backgrounds, particles, decoration |
+| **Three.js** 0.188.0 | The camera you can turn around, in the hero and on its own lot page | Backgrounds, particles, decoration, the other six lots |
+
+The other six lots turn too, but with a sheet of 24 pictures (90 to 270 KB, loaded when the mouse first arrives). Seven live 3D models on one page would be far heavier.
 
 **What the research changed**
 
@@ -224,10 +229,10 @@ Everything done by dragging or double-clicking also has a button and works by ke
 
 | # | Section | What it shows | Mouse | Library |
 |---|---|---|---|---|
-| 1 | **Header** (glass capsule) | Logo, live lot count, your paddle, watch tray | Hover slides a highlight between items. Click opens. Drop a lot on the tray icon to watch it. | Motion |
-| 2 | **On the block** (hero) | The lot closing soonest: object, price, clock. No slogan. | Drag turns the object. Hover a part to name it. Double click zooms in, again to reset. Click "Bid". | Three.js, GSAP for the hand-off on scroll |
-| 3 | **In the room now** | Live lots in a sideways rail, varied sizes | Drag the rail. Hover shows the last three bids. Click opens. Drag a card up into the tray. | Motion |
-| 4 | **Closing board** | All lots as a dense list, soonest first, like a departures board | Click a column to sort. Hover shows the photo at the cursor. Drag a row to the tray. Rows move as clocks extend. | Motion for rows, Anime.js for digits |
+| 1 | **Header** (glass capsule) | Logo, live lot count, your paddle | Hover slides a highlight between items. Click opens. | Motion |
+| 2 | **On the block** (hero) | The lot closing soonest: object, price, clock. No slogan. | Drag turns the object and lets it coast. Hover a part to name it, click it to go there. Double click zooms in, again to reset. A row of numbered paddles is the room: whoever leads has theirs up. Hover one for the name. | Three.js, GSAP for the hand-off on scroll |
+| 3 | **In the room now** | Live lots as cards of different sizes on their colored papers | Move across an object to turn it. Filter by kind. Drag a card into the tray, or double click its picture. Bid from the card. | Motion |
+| 4 | **Closing board** | All lots as a dense list, soonest first, like a departures board | Click a column to sort. Hover shows the photo at the cursor. The eye puts a row in the tray. Rows move as clocks extend. | Motion for rows, Anime.js for digits |
 | 5 | **Two bids, one instant** | How the server picks a winner when bids collide | Drag two bids along a time line, then release to see which is accepted and why. Double click resets. Scroll walks through it. | GSAP |
 | 6 | **Just sold** | Recent results with their price climb | Move along the line to replay the bids. Click for the full history. Double click plays it back. | Anime.js |
 | 7 | **Footer** | Connection state, photo and model credits, source link | Hover shows the delay to the server. Click to ping. "Cut my connection" shows recovery. | Anime.js |
@@ -247,9 +252,9 @@ Lenis covers the scrolling of the whole page.
 
 On phones, price and bid button stay in a glass bar at the bottom.
 
-### Watch tray (opens over any page)
+### Watch tray (glass, at the bottom of every page)
 
-Drag to reorder, drag out to remove, click to open, hover for the current price. Motion.
+Drop a lot in it, drag to reorder, the cross removes, click goes to the lot. Motion.
 
 ### Results `/results`
 
@@ -362,16 +367,16 @@ Each step ends with something you can open or run, the git commands, and an upda
 
 - [x] **0. Research and plan**
 - [x] **1. Docker base.** All services start, and an empty page loads at localhost:8080 with a working socket.
-- [ ] **2. Design tokens.** Colors, type, spacing, glass, buttons and a lot card on one test page, light and dark. **You approve the look here, before any section is built.**
+- [ ] **2. Design.** Working hero, cards, board, tray, colors and type on one test page, light and dark, with made-up bids. Second round: colored papers, icons, 3D camera, more to do with the mouse. **You approve the look here, before any section is built.**
 - [ ] **3. Bidding core.** Tables, bid function, closing. Test: 50 bids at the same instant give one correct winner. Test: restart mid-auction, and it still closes on time. **Socket security:** sessions, channel checks and limits, with a test for each rule.
 - [ ] **4. Lot page.** Join, paddle, price, clock, history, reconnecting. Test: two browsers bidding against each other.
 - [ ] **5. Home page.** All seven sections, working without scroll effects or 3D.
 - [ ] **6. Demo bidders, watch tray, results.**
-- [ ] **7. Motion and 3D.** Lenis, GSAP scenes, Anime.js details, Three.js viewer, reduced motion.
+- [ ] **7. Motion.** Lenis, GSAP scenes, the remaining Anime.js details, reduced motion. (The 3D viewer and rolling digits came forward to step 2.)
 - [ ] **8. Checks.** Speed targets, keyboard and screen reader, phone sizes, the slop checklist.
 - [ ] **9. Launch.** Production images, hosting, README with a short recording for the portfolio.
 
-Motion is used from step 4, since the paddle needs it. The heavier scroll and 3D work waits until the site is good without it.
+Motion is used from step 4, since the paddle needs it. The heavier scroll work waits until the site is good without it.
 
 ---
 
@@ -379,9 +384,6 @@ Motion is used from step 4, since the paddle needs it. The heavier scroll and 3D
 
 | Point | Current assumption | When it is settled |
 |---|---|---|
-| 3D models | Two or three free-to-use models. **Not found yet.** If none are good enough, we model one simple object ourselves. | Before step 7 |
-| Photos | Wikimedia Commons or Unsplash, each licence checked and credited | Step 2 |
-| Number typeface | Compared on a real price | Step 2 |
 | Hosting | Somewhere that runs Docker containers continuously | Step 9 |
 
 ---

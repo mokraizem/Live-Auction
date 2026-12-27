@@ -1,0 +1,98 @@
+.viewer {
+  position: relative;
+  overflow: clip;
+  aspect-ratio: 1;
+}
+
+.viewer img,
+.viewer canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: opacity 0.3s;
+}
+
+.viewer canvas {
+  opacity: 0;
+  cursor: grab;
+  touch-action: pan-y;
+}
+
+.viewer canvas:active {
+  cursor: grabbing;
+}
+
+@media (min-width: 1024px) {
+  .viewer {
+    aspect-ratio: auto;
+  }
+}
+
+.ready img {
+  opacity: 0;
+}
+
+.ready canvas {
+  opacity: 1;
+}
+
+/* A 44px target around a 32px dot. The viewer moves it with `translate`. */
+.mark {
+  position: absolute;
+  top: calc(var(--hit) / -2);
+  left: calc(var(--hit) / -2);
+  display: grid;
+  place-items: center;
+  width: var(--hit);
+  height: var(--hit);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #000;
+  cursor: pointer;
+  transition: opacity 0.2s;
+}
+
+.mark[style*="opacity: 0"],
+.viewer:not(.ready) .mark {
+  visibility: hidden;
+}
+
+.mark svg {
+  box-sizing: content-box;
+  padding: 7px;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.25);
+  transition: scale 0.2s;
+}
+
+.mark:hover svg {
+  scale: 1.2;
+}
+
+.mark[aria-pressed="true"] svg {
+  background: #000;
+  color: #fff;
+}
+
+.mark span {
+  position: absolute;
+  bottom: 100%;
+  padding: 4px 12px;
+  border-radius: 14px;
+  background: #000;
+  color: #fff;
+  font: var(--subhead);
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s;
+}
+
+.mark:hover span,
+.mark:focus-visible span {
+  opacity: 1;
+}

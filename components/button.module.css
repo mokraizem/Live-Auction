@@ -1,0 +1,42 @@
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s2);
+  min-height: var(--hit);
+  padding: 0 20px;
+  border: 0;
+  border-radius: calc(var(--hit) / 2);
+  background: var(--fill);
+  font: var(--headline);
+  cursor: pointer;
+  transition: scale 0.15s, filter 0.15s;
+}
+
+.button:hover:enabled {
+  filter: brightness(0.95);
+}
+
+.button:active:enabled {
+  scale: 0.96;
+}
+
+.button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.bid {
+  background: var(--you);
+  color: var(--on-you);
+}
+
+.button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--page);
+}
+
+.round {
+  width: var(--hit);
+  padding: 0;
+}

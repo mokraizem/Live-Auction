@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { io, type Socket } from "socket.io-client";
 import type { ClientEvents } from "../lib/messages.ts";
+import button from "./button.module.css";
 
 type ClientSocket = Socket<Record<string, never>, ClientEvents>;
 
@@ -33,9 +34,9 @@ export function Connection() {
   }, []);
 
   return (
-    <button type="button" onClick={measure} disabled={!connected} title="Measure the delay again">
+    <button type="button" className={button.button} onClick={measure} disabled={!connected} title="Measure the delay again">
       <span role="status">{connected ? "Connected to the saleroom" : "Connecting to the saleroom…"}</span>
-      {delay !== undefined && <span> · {delay} ms</span>}
+      {delay !== undefined && <span>, {delay} ms</span>}
     </button>
   );
 }

@@ -1,0 +1,149 @@
+.sorts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  margin-bottom: var(--s4);
+}
+
+.board ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.board li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 48px 1fr auto var(--hit);
+  align-items: center;
+  gap: 0 var(--s4);
+  min-height: 72px;
+  padding: var(--s2) var(--pad);
+  border-radius: 36px;
+}
+
+.board li:not(:last-child)::after {
+  position: absolute;
+  right: var(--pad);
+  bottom: 0;
+  left: 76px;
+  height: 1px;
+  background: var(--separator);
+  content: "";
+}
+
+.kind {
+  display: grid;
+  grid-row: span 2;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 24px;
+  background: var(--paper);
+  color: #000;
+  transition: rotate 0.25s;
+}
+
+.title {
+  min-height: var(--hit);
+  padding: 0;
+  border: 0;
+  background: none;
+  font: var(--headline);
+  text-align: left;
+  cursor: pointer;
+}
+
+.title small {
+  display: block;
+  color: var(--ink-2);
+  font: var(--subhead);
+}
+
+.bids {
+  display: none;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-2);
+}
+
+.board li > :nth-child(4) {
+  font-size: 20px;
+  line-height: 25px;
+  text-align: right;
+}
+
+.board li > :nth-child(5) {
+  grid-row: 2;
+  grid-column: 2;
+}
+
+.board li > :last-child {
+  grid-row: 1 / span 2;
+  grid-column: 4;
+}
+
+@media (hover: hover) {
+  .board li:hover {
+    background: var(--paper);
+    color: #000;
+  }
+
+  .board li:hover .kind {
+    background: #000;
+    color: var(--paper);
+    rotate: -10deg;
+  }
+
+  .board li:hover :is(small, .bids, [class*="clock"]) {
+    color: #000;
+  }
+
+  .board li:hover::after {
+    visibility: hidden;
+  }
+
+  .board li:hover > :last-child {
+    background: #000;
+    color: #fff;
+  }
+}
+
+/* Rides above and to the right of the cursor. */
+.peek {
+  position: fixed;
+  top: -200px;
+  left: 20px;
+  z-index: 12;
+  display: grid;
+  place-items: end center;
+  overflow: hidden;
+  width: 240px;
+  height: 184px;
+  border: 4px solid #fff;
+  border-radius: 24px;
+  pointer-events: none;
+}
+
+.peek img {
+  height: auto;
+}
+
+@media (min-width: 800px) {
+  .board li {
+    grid-template-columns: 48px 1fr 64px 120px 92px var(--hit);
+  }
+
+  .kind {
+    grid-row: auto;
+  }
+
+  .bids {
+    display: flex;
+  }
+
+  .board li > :nth-child(n) {
+    grid-row: 1;
+    grid-column: auto;
+  }
+}

@@ -1,0 +1,75 @@
+.paddle {
+  display: grid;
+  gap: var(--s3);
+}
+
+.area {
+  position: relative;
+  height: 212px;
+  overflow: hidden;
+  border-radius: calc(var(--r-panel) - 2 * var(--pad));
+  background: var(--fill);
+}
+
+.line {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 48px;
+  border-bottom: 2px dashed var(--ink-2);
+  color: var(--ink-2);
+  font: var(--subhead);
+}
+
+/* Sits beside the paddle, so a raised paddle never hides it. */
+.line span {
+  position: absolute;
+  top: 60px;
+  left: var(--s4);
+  width: 120px;
+}
+
+.raised .line {
+  border-color: var(--ink);
+  border-bottom-style: solid;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.handle {
+  position: absolute;
+  top: 92px;
+  right: 32px;
+  display: grid;
+  justify-items: center;
+  width: 104px;
+  transform-origin: 50% 200px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.handle:active {
+  cursor: grabbing;
+}
+
+.face {
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 104px;
+  height: 104px;
+  border-radius: 52px;
+  background: var(--you);
+  color: var(--on-you);
+  font: 800 34px/1 var(--display);
+  font-variant-numeric: tabular-nums;
+}
+
+.handle::after {
+  width: 22px;
+  height: 180px;
+  margin-top: -10px;
+  border-radius: 11px;
+  background: #b38f00;
+  content: "";
+}

@@ -1,0 +1,111 @@
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: var(--pad);
+  border-radius: var(--r-card);
+  background: var(--surface);
+}
+
+.photo {
+  position: relative;
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+  min-height: 210px;
+  border-radius: calc(var(--r-card) - var(--pad));
+  user-select: none;
+}
+
+@media (pointer: fine) {
+  .photo {
+    cursor: grab;
+  }
+
+  .photo:active {
+    cursor: grabbing;
+  }
+}
+
+.kind {
+  position: absolute;
+  top: var(--s3);
+  left: var(--s3);
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font: var(--subhead);
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.text {
+  display: grid;
+  gap: var(--s1);
+  padding: var(--s3) var(--s1) 0;
+}
+
+.text h3 {
+  font: var(--headline);
+}
+
+.fact,
+.count {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-2);
+  font: var(--subhead);
+}
+
+.fact svg,
+.count svg {
+  flex: none;
+}
+
+.numbers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--s3);
+  margin-top: var(--s2);
+}
+
+.numbers > :first-child {
+  flex-basis: 100%;
+  font-size: 28px;
+  line-height: 34px;
+}
+
+.actions {
+  display: flex;
+  gap: var(--s2);
+  margin: var(--s2) calc(-1 * var(--s1)) 0;
+}
+
+.actions > :first-child {
+  flex: 1;
+}
+
+@media (min-width: 640px) {
+  .wide {
+    grid-column: span 2;
+  }
+
+  .tall {
+    grid-row: span 2;
+  }
+
+  .tall .numbers > :first-child,
+  .wide .numbers > :first-child {
+    font-size: 40px;
+    line-height: 48px;
+  }
+
+  .wide .numbers > :first-child {
+    flex-basis: auto;
+    margin-right: auto;
+  }
+}

@@ -1,0 +1,43 @@
+.well {
+  display: grid;
+  flex: 1;
+  align-items: end;
+  justify-content: center;
+  grid-template-columns: 100%;
+  overflow: hidden;
+  touch-action: pan-y;
+}
+
+.object {
+  position: relative;
+  justify-self: center;
+  width: calc(100% * min(var(--zoom), 1.3));
+  aspect-ratio: 4 / 3;
+}
+
+.object img {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+}
+
+.views {
+  position: absolute;
+  inset: 0;
+  background-size: 600% 400%;
+  visibility: hidden;
+}
+
+.object[data-turning] img {
+  visibility: hidden;
+}
+
+.object[data-turning] .views {
+  visibility: visible;
+}
+
+@media (min-width: 640px) {
+  .object {
+    width: calc(100% * var(--zoom));
+  }
+}

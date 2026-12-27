@@ -1,31 +1,69 @@
-/* Placeholder look. The real design tokens arrive in step 2. */
-:root {
-  color-scheme: light dark;
-  font: 17px/22px system-ui, sans-serif;
+@import "./tokens.css";
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
 }
 
 body {
   margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font: var(--body);
 }
 
-main {
-  padding: 48px 24px;
-}
-
-h1 {
+h1,
+h2,
+h3,
+p,
+dl,
+dd {
   margin: 0;
-  font-size: 34px;
-  line-height: 41px;
 }
 
-button {
-  min-height: 44px;
-  padding: 0 20px;
-  border: 0;
-  border-radius: 22px;
+img {
+  display: block;
+  max-width: 100%;
+}
+
+button,
+input {
+  color: inherit;
   font: inherit;
 }
 
-button:active {
-  opacity: 0.7;
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+a {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+
+/* Read aloud, not shown. */
+.hidden {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* A sheet of backdrop paper curving from wall to floor. Set --paper to a kind's color. */
+.paper {
+  background: linear-gradient(var(--paper) 58%, color-mix(in oklab, var(--paper), black 14%) 76%);
+  color: #000;
 }

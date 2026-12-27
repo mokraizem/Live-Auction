@@ -1,0 +1,30 @@
+.clock {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--display);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.clock circle {
+  fill: none;
+  stroke-width: 3.5;
+}
+
+.track {
+  stroke: currentColor;
+  opacity: 0.2;
+}
+
+.ring {
+  stroke: currentColor;
+  transform: rotate(-90deg);
+  transform-origin: center;
+  transition: stroke-dasharray 0.5s linear;
+}
+
+.soon {
+  color: var(--closing);
+}
