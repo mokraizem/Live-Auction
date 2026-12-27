@@ -2,10 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import { io, type Socket } from "socket.io-client";
-import type { ClientEvents } from "../lib/messages.ts";
+import type { ClientEvents, ServerEvents } from "../lib/messages.ts";
 import button from "./button.module.css";
 
-type ClientSocket = Socket<Record<string, never>, ClientEvents>;
+type ClientSocket = Socket<ServerEvents, ClientEvents>;
 
 export function Connection() {
   const socket = useRef<ClientSocket>(null);
@@ -14,12 +14,21 @@ export function Connection() {
 
   function measure() {
     const sent = performance.now();
-    socket.current?.emit("clock:read", () => setDelay(Math.round(performance.now() - sent)));
+    socket.current?.emit("clock:read", {}, () => setDelay(Math.round(performance.now() - sent)));
   }
 
   useEffect(() => {
-    const s: ClientSocket = io({ transports: ["websocket"] });
+    const s: ClientSocket = io({ transports: ["websocket"], autoConnect: false });
     socket.current = s;
+    // The server only opens a socket for a visitor with a session, so ask for one first.
+    const session = () => fetch("/session", { method: "POST" });
+    let left = false;
+    session()
+      .catch(() => {}) // the socket keeps trying, and asks again below
+      .then(() => {
+        if (!left) s.connect();
+      });
+    s.on("connect_error", () => void session().catch(() => {}));
     s.on("connect", () => {
       setConnected(true);
       measure();
@@ -29,6 +38,7 @@ export function Connection() {
       setDelay(undefined);
     });
     return () => {
+      left = true;
       s.disconnect();
     };
   }, []);

@@ -1,5 +1,6 @@
 :8080 {
-	handle /socket.io/* {
+	@realtime path /socket.io/* /session
+	handle @realtime {
 		reverse_proxy realtime:3001
 	}
 	handle {

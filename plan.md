@@ -1,6 +1,6 @@
 # Live Auction: plan
 
-Last updated: 2026-12-27. Status: **approved. Step 1 is built. Step 2 has a second, richer look at `/design` and waits for Mohammed's approval.**
+Last updated: 2026-12-27. Status: **steps 0 to 3 are built. Next: step 4, the lot page.**
 
 A real-time auction site where many people bid on the same object at once. Everyone sees the same price and the same clock, and the server decides who won. It is a portfolio piece, so it uses play money, a guest can bid within seconds, and the hard parts are visible to a visitor, not hidden in the code.
 
@@ -126,7 +126,7 @@ Apple publishes no spacing scale or card radius for websites. The scale below is
 
 **Type sizes** follow Apple's default iOS styles: 34/41, 28/34, 22/28, 20/25, 17/22, 15/20, 13/18, never below 11. The current price is the one exception and is much larger.
 
-**Typeface.** San Francisco may not be served as a web font under its licence as quoted on Apple's forum; an Apple engineer there points to `system-ui` instead. Text therefore uses `system-ui`. Prices, clocks and lot numbers use one self-hosted open-licence typeface with equal-width digits, so numbers do not jump. It is Archivo at its widest, chosen over Archivo Condensed, Familjen Grotesk and Bricolage Grotesque on a real price: it reads like the number on an auction paddle. It is also used for headings, so the whole site speaks in the voice of the paddle. Cut down to basic Latin, it is 15 KB.
+**Typeface.** San Francisco may not be served as a web font under its licence as quoted on Apple's forum; an Apple engineer there points to `system-ui` instead. Text therefore uses `system-ui`. Headings, prices, clocks and paddle numbers use one self-hosted open-licence typeface, Bricolage Grotesque, with equal-width digits so numbers do not jump. It replaced Archivo at its widest, which Mohammed found too wide. Chosen on real headings and prices over Archivo at normal width, Schibsted Grotesk, Hanken Grotesk, Instrument Sans, Familjen Grotesk and Host Grotesk: normal width, and its notched, slightly uneven letters suit old objects and printed sale catalogs.
 
 **Color.** The page and cards are neutral. Every object stands on a sheet of colored paper, as in a photographer's studio, and each kind of object has its own color: cameras sky blue, radios pink, lamps teal, toys coral, flying gear lime. The papers are the same in light and dark, with black text (8:1 or better). Light and dark both supported.
 
@@ -293,16 +293,21 @@ Loading, empty, reconnecting (last known price, marked as old, bidding disabled)
 
 **Messages**
 
-| From browser | From server |
+| From browser (each one gets an answer) | From server |
 |---|---|
-| `lot:join`, `lot:leave` | `lot:state` (full state) |
-| `bid:place` (bid id, lot, amount), answered with accepted or a reason | `bid:accepted`, `lot:extended`, `lot:closed`, `room:count` |
+| `guest:join` (name, paddle) | `lot:opened` (full state), `lot:closed` (with the winner) |
+| `lot:join` (answered with the full state), `lot:leave` | `bid:accepted` (the bid, new close, next amount, version) |
+| `bid:place` (bid id, lot, amount), answered with accepted or a reason | `room:count` |
+| `clock:read` | `you:outbid`, only to the person outbid |
 
-**Tables**
+**Tables** (`db/001_tables.sql`)
 
-- `guests`: id, name, paddle number, secret (hashed), is demo
-- `lots`: id, title, story, category, photos, model, start price, step, current price, leader, ends at, status, version
-- `bids`: id (made by the browser, unique), lot, guest, amount, time
+- `guests`: one per browser session. Hash of the secret, expiry, name, paddle number.
+- `items`: the seven objects, with start price, step and how long a sale runs.
+- `lots`: one row per sale of an item. Price, leader, close, version.
+- `bids`: id (made by the browser, unique), lot, guest, name and paddle as the room saw them, amount, time.
+
+An item goes back on sale 20 seconds after it closes. A sale without bids is run again in the same row, so quiet days do not fill the database.
 
 Money is stored in whole cents.
 
@@ -317,10 +322,10 @@ There is no such thing as an unauthenticated socket here. No system can be prove
 5. **Encrypted.** `wss://` only in production. Plain `ws://` is used only on this PC.
 6. **Own pages only.** Connections from any other site, or with no origin, are refused.
 7. **Strict messages.** Unknown messages and wrong shapes are refused with Zod. A message can be at most 4 KB.
-8. **Limits.** 5 bids per second per guest, plus caps on sockets per guest and new connections per address.
+8. **Limits.** 5 bids and 20 messages per second per guest, 5 sockets per guest, and per address 60 new sockets and 12 new sessions a minute. A flood or a message our pages never send ends the connection.
 9. **Ending a session** disconnects all its sockets at once.
 
-Rule 6 and the size limit are in place since step 1. The rest arrive in step 3, before any bid can be placed.
+All nine are in place. `tests/security.test.ts` tries to break each one, except rule 5: encryption needs the real address, so it is set up and checked in step 9. The secure-only cookie switches on by itself in production.
 
 **Demo bidders** use the same bid function as people, each with a private limit so they stop. They bid less when several real people are in the room.
 
@@ -336,8 +341,9 @@ Only Docker Desktop is needed on the PC. No Node, no npm, no Postgres.
 | `web` | Next.js |
 | `realtime` | Socket.IO, auction closing, demo bidders |
 | `db` | `postgres:18-alpine` with a named volume. Not reachable from outside Docker. |
-| `migrate` (from step 3) | Applies SQL files and sample lots, then exits |
-| `test` (from step 3) | Vitest and Playwright. Runs only when asked. |
+| `test` | Vitest, on databases of its own. Runs only when asked. Playwright joins in step 4. |
+
+The realtime server applies new files from `db/` when it starts, so no separate service is needed for that.
 
 - One `Dockerfile`, shared by both app services. The production stage is added in step 9.
 - `docker compose up --watch` copies edits into the containers. The files then change inside Linux, so Next.js and Node notice without polling.
@@ -355,7 +361,7 @@ Only Docker Desktop is needed on the PC. No Node, no npm, no Postgres.
 | `dev down` | Stop and remove the containers. The data is kept. |
 | `dev restart` | Down, then start. |
 | `dev status`, `dev logs` | See what is running, follow the output. |
-| `dev test` | Run the checks: types now, all tests from step 3. |
+| `dev test` | Run the checks: types, bidding and security. |
 | `dev db` | Open a database prompt. |
 | `dev reset` | Also delete the data. Asks first. |
 
@@ -367,8 +373,8 @@ Each step ends with something you can open or run, the git commands, and an upda
 
 - [x] **0. Research and plan**
 - [x] **1. Docker base.** All services start, and an empty page loads at localhost:8080 with a working socket.
-- [ ] **2. Design.** Working hero, cards, board, tray, colors and type on one test page, light and dark, with made-up bids. Second round: colored papers, icons, 3D camera, more to do with the mouse. **You approve the look here, before any section is built.**
-- [ ] **3. Bidding core.** Tables, bid function, closing. Test: 50 bids at the same instant give one correct winner. Test: restart mid-auction, and it still closes on time. **Socket security:** sessions, channel checks and limits, with a test for each rule.
+- [x] **2. Design.** Working hero, cards, board, tray, colors and type on one test page, light and dark, with made-up bids. Second round: colored papers, icons, 3D camera, more to do with the mouse. **You approve the look here, before any section is built.**
+- [x] **3. Bidding core.** Tables, bid function, closing. Test: 50 bids at the same instant give one correct winner. Test: restart mid-auction, and it still closes on time. **Socket security:** sessions, channel checks and limits, with a test for each rule.
 - [ ] **4. Lot page.** Join, paddle, price, clock, history, reconnecting. Test: two browsers bidding against each other.
 - [ ] **5. Home page.** All seven sections, working without scroll effects or 3D.
 - [ ] **6. Demo bidders, watch tray, results.**

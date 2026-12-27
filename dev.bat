@@ -48,7 +48,7 @@ docker compose logs --follow --tail 100 %2
 exit /b
 
 :test
-docker compose run --build --rm --no-deps web npm test
+docker compose run --build --rm test
 exit /b
 
 :db

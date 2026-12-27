@@ -40,7 +40,7 @@
   --hit: 44px;
 
   --font: system-ui, sans-serif;
-  --display: var(--wide), var(--font);
+  --display: var(--bricolage), var(--font);
   --large-title: 700 34px/41px var(--display);
   --title-1: 700 28px/34px var(--display);
   --title-2: 700 22px/28px var(--display);
