@@ -73,7 +73,7 @@ export function ObjectViewer({ item, alt, lift = 0, active, onActive }: Props) {
   }
 
   return (
-    <div className={`${styles.viewer} ${ready ? styles.ready : ""}`}>
+    <div data-object className={`${styles.viewer} ${ready ? styles.ready : ""}`}>
       <Image src={`/lots/${item}.webp`} alt={alt} width={1200} height={900} sizes="(min-width: 1024px) 60vw, 100vw" preload draggable={false} style={lift ? { height: `calc(100% - ${lift}px)`, objectFit: "contain" } : undefined} />
       <canvas
         ref={canvas}

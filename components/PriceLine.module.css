@@ -4,6 +4,7 @@
 
 .line svg {
   display: block;
+  max-width: 100%; /* drawn at a guessed width until it is measured, which must not widen a phone's page */
   border-radius: 12px;
   touch-action: pan-y pinch-zoom;
   cursor: crosshair;

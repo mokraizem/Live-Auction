@@ -1,6 +1,5 @@
 "use client";
 
-import { GavelIcon } from "@phosphor-icons/react";
 import { AnimatePresence, motion } from "motion/react";
 import { useState, type ReactNode } from "react";
 import type { Bidder } from "../lib/messages.ts";
@@ -10,6 +9,7 @@ import button from "./button.module.css";
 import { Clock } from "./Clock.tsx";
 import { Paddle } from "./Paddle.tsx";
 import { PriceRoll } from "./PriceRoll.tsx";
+import { Stamp } from "./Stamp.tsx";
 import { Status, type LotStatus } from "./Status.tsx";
 
 const raises = [0, 2, 4]; // steps on top of the least that counts
@@ -50,7 +50,7 @@ export function BidPanel({ lot, status, endsAt, me, waiting = false, message, hi
 
       {closed ? (
         <div className={styles.sold}>
-          <GavelIcon size={56} weight="fill" aria-hidden />
+          <Stamp text={leader ? "Sold" : "Not sold"} yours={leader !== undefined && leader.paddle === me} />
           <h2>{!leader ? "No bids this time" : leader.paddle === me ? "It is yours" : `Sold to paddle ${leader.paddle}`}</h2>
           {children}
         </div>

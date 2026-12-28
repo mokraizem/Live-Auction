@@ -68,6 +68,21 @@
   text-align: center;
 }
 
+.stamp {
+  margin-bottom: var(--s3);
+  padding: var(--s2) var(--s5);
+  border: 5px solid;
+  border-radius: 16px;
+  font: 800 44px/48px var(--display);
+  rotate: -5deg;
+}
+
+.yours {
+  border-color: var(--on-you);
+  background: var(--you);
+  color: var(--on-you);
+}
+
 .panel .sold h2 {
   font: var(--title-2);
 }

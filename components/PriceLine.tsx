@@ -50,7 +50,30 @@ export function PriceLine({ bids, startCents, stepCents, me, highlighted, onHigh
     return () => watch.disconnect();
   }, []);
 
-  if (!bids.length) {
+  // The line draws itself once, when it first comes into view.
+  const empty = !bids.length;
+  useEffect(() => {
+    if (empty) return;
+    const seen = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry!.isIntersecting) return;
+        seen.disconnect();
+        replay();
+      },
+      { threshold: 0.6 },
+    );
+    seen.observe(box.current!);
+    return () => seen.disconnect();
+  }, [empty]);
+
+  function replay() {
+    const path = line.current;
+    if (!path || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    path.style.strokeDasharray = "1";
+    animate(path, { strokeDashoffset: [1, 0], duration: 1800, ease: "inOutQuad", onComplete: () => path.style.removeProperty("stroke-dasharray") });
+  }
+
+  if (empty) {
     return (
       <div ref={box} className={styles.empty}>
         No bids yet. The first one starts the line at {formatCents(startCents)}.
@@ -85,13 +108,6 @@ export function PriceLine({ bids, startCents, stepCents, me, highlighted, onHigh
     if (!by) return;
     e.preventDefault();
     look(Math.min(list.length - 1, Math.max(0, (at ?? (by > 0 ? -1 : list.length)) + by)));
-  }
-
-  function replay() {
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const path = line.current!;
-    path.style.strokeDasharray = "1";
-    animate(path, { strokeDashoffset: [1, 0], duration: 1800, ease: "inOutQuad", onComplete: () => path.style.removeProperty("stroke-dasharray") });
   }
 
   return (

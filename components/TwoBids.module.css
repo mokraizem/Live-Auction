@@ -136,10 +136,15 @@
   visibility: hidden;
 }
 
-.buttons {
+.buttons,
+.buttons > div {
   display: flex;
   flex-wrap: wrap;
   gap: var(--s2);
+}
+
+.buttons {
+  justify-content: space-between;
   margin-top: var(--s4);
 }
 
@@ -171,6 +176,7 @@
 }
 
 .answers p {
+  min-height: 66px; /* three lines, so the page keeps its height from case to case */
   max-width: 52ch;
   margin-top: var(--s1);
   color: var(--ink-2);

@@ -1,19 +1,27 @@
 "use client";
 
-import { ArrowClockwiseIcon, EqualsIcon, PlayIcon, ProhibitIcon, SealCheckIcon } from "@phosphor-icons/react";
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { ArrowsHorizontalIcon, EqualsIcon, HourglassLowIcon, PlayIcon, ProhibitIcon, SealCheckIcon, TimerIcon, type Icon } from "@phosphor-icons/react";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { formatCents } from "../lib/money.ts";
 import { CLOSE, settle, START, STEP, type Try, type Verdict } from "../lib/settle.ts";
 import button from "./button.module.css";
 import styles from "./TwoBids.module.css";
+import { isStill, type Scroll } from "./useScroll.ts";
 
 const LENGTH = 1000; // ms shown
 const SWEEP = 1.6; // seconds the replay takes
 const RIVAL = 88;
-const start: Record<Try["who"], Try> = {
-  you: { who: "you", at: 300, cents: START + STEP },
-  them: { who: "them", at: 340, cents: START + STEP },
-};
+type Tries = Record<Try["who"], Try>;
+const both = (you: number, them: number, more = 0): Tries => ({ you: { who: "you", at: you, cents: START + STEP }, them: { who: "them", at: them, cents: START + STEP + more } });
+const cases: { name: string; icon: Icon; tries: Tries }[] = [
+  { name: "One after the other", icon: ArrowsHorizontalIcon, tries: both(300, 340) },
+  { name: "Same instant", icon: EqualsIcon, tries: both(300, 300) },
+  { name: "Just in time", icon: TimerIcon, tries: both(CLOSE - 40, CLOSE + 120, STEP) },
+  { name: "Too late", icon: HourglassLowIcon, tries: both(CLOSE + 80, CLOSE + 180) },
+];
+const start = cases[0]!.tries;
+const TIE = 40; // ms after a tie that the second answer is shown
+const same = (a: Tries, b: Tries) => a.you.at === b.you.at && a.them.at === b.them.at && a.you.cents === b.you.cents && a.them.cents === b.them.cents;
 const clamp = (at: number) => Math.min(LENGTH, Math.max(0, Math.round(at)));
 
 function explain({ result, least, cents, tied, extends: moved, at }: Verdict, price: number) {
@@ -24,15 +32,58 @@ function explain({ result, least, cents, tied, extends: moved, at }: Verdict, pr
   return `${order}The lot is locked, ${formatCents(cents)} beats ${formatCents(price)}, and the bid is saved.${late}`;
 }
 
-export function TwoBids({ me }: { me: number | undefined }) {
+export function TwoBids({ me, scroll }: { me: number | undefined; scroll: Scroll | undefined }) {
   const [tries, setTries] = useState(start);
   const [shown, setShown] = useState(2); // how many answers the server has given in this run
-  const [touched, setTouched] = useState(false);
   const track = useRef<HTMLDivElement>(null);
   const hand = useRef<HTMLDivElement>(null);
   const stop = useRef<() => void>(() => {});
+  const panel = useRef<HTMLDivElement>(null);
+  const yours = useRef(false); // you are trying things, so the scroll keeps its hands off
 
   useEffect(() => () => stop.current(), []);
+
+  // On a computer the section stands still and the scroll runs the clock through the four cases. Elsewhere the first case plays once.
+  useLayoutEffect(() => {
+    if (!scroll || isStill()) return;
+    const { gsap, ScrollTrigger } = scroll;
+    const section = panel.current!.closest("section")!;
+    const { position, top } = getComputedStyle(section);
+    let now = -1;
+
+    const scene = gsap.context(() => {
+      if (position !== "sticky") {
+        ScrollTrigger.create({ trigger: panel.current, start: "top 60%", once: true, onEnter: () => void (yours.current || run(start)) });
+        return;
+      }
+      ScrollTrigger.create({
+        trigger: section.parentElement,
+        start: `top ${top}`,
+        end: () => `+=${section.parentElement!.offsetHeight - section.offsetHeight}`,
+        onUpdate({ progress }) {
+          const at = Math.min(cases.length - 1, Math.floor(progress * cases.length));
+          if (at !== now) {
+            now = at;
+            if (yours.current) stop.current();
+            yours.current = false;
+          }
+          if (yours.current) return;
+          // The clock takes the first 60 percent of each case, and the rest is for reading.
+          const ms = Math.min(1, (progress * cases.length - at) / 0.6) * LENGTH;
+          const { tries } = cases[at]!;
+          setTries(tries);
+          setShown(settle([tries.you, tries.them]).filter((v) => v.at + (v.tied ? TIE : 0) <= ms).length);
+          gsap.set(hand.current, { xPercent: ms / 10, autoAlpha: ms < LENGTH ? 1 : 0 });
+        },
+        onToggle({ isActive }) {
+          if (isActive || yours.current) return;
+          setShown(2);
+          gsap.set(hand.current, { autoAlpha: 0 });
+        },
+      });
+    });
+    return () => scene.revert();
+  }, [scroll]);
 
   const verdicts = settle([tries.you, tries.them]);
   const names = { you: "You", them: `Paddle ${RIVAL}` };
@@ -41,14 +92,14 @@ export function TwoBids({ me }: { me: number | undefined }) {
 
   function place(who: Try["who"], change: Partial<Try>) {
     stop.current();
-    setTouched(true);
+    yours.current = true;
     setTries((all) => ({ ...all, [who]: { ...all[who], ...change } }));
   }
 
   /** Lets the clock run over both bids, and shows each answer as the clock reaches it. */
   async function run(now = tries) {
     stop.current();
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return setShown(2);
+    if (isStill()) return setShown(2);
     setShown(0);
     let stopped = false;
     stop.current = () => {
@@ -70,9 +121,9 @@ export function TwoBids({ me }: { me: number | undefined }) {
     };
   }
 
-  function set(change: Record<Try["who"], Try>) {
+  function set(change: Tries) {
     stop.current();
-    setTouched(true);
+    yours.current = true;
     setTries(change);
     run(change);
   }
@@ -129,7 +180,7 @@ export function TwoBids({ me }: { me: number | undefined }) {
   }
 
   return (
-    <div className={styles.panel}>
+    <div ref={panel} className={styles.panel}>
       <div className={styles.lanes} onDoubleClick={(e) => !(e.target as Element).closest("button") && set(start)}>
         {lane("you")}
         {lane("them")}
@@ -144,17 +195,24 @@ export function TwoBids({ me }: { me: number | undefined }) {
       </div>
 
       <div className={styles.buttons}>
-        <button type="button" className={button.button} onClick={() => run()}>
+        <div role="group" aria-label="Cases">
+          {cases.map(({ name, icon: Icon, tries: its }) => (
+            <button key={name} type="button" className={button.button} aria-pressed={same(its, tries)} onClick={() => set(its)}>
+              <Icon size={20} weight="bold" aria-hidden />
+              {name}
+            </button>
+          ))}
+        </div>
+        <button
+          type="button"
+          className={button.button}
+          onClick={() => {
+            yours.current = true;
+            run();
+          }}
+        >
           <PlayIcon size={18} weight="fill" aria-hidden />
           Play it
-        </button>
-        <button type="button" className={button.button} onClick={() => set({ ...tries, them: { ...tries.them, at: tries.you.at } })}>
-          <EqualsIcon size={20} weight="bold" aria-hidden />
-          Same instant
-        </button>
-        <button type="button" className={button.button} disabled={!touched} onClick={() => set(start)}>
-          <ArrowClockwiseIcon size={20} weight="bold" aria-hidden />
-          Start over
         </button>
       </div>
 

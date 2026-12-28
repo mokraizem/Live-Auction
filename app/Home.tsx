@@ -3,7 +3,7 @@
 import { ArrowRightIcon } from "@phosphor-icons/react";
 import { AnimatePresence } from "motion/react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { ClosingBoard } from "../components/ClosingBoard.tsx";
 import { Header } from "../components/Header.tsx";
 import { JustSold } from "../components/JustSold.tsx";
@@ -16,20 +16,23 @@ import { Stage } from "../components/Stage.tsx";
 import { TwoBids } from "../components/TwoBids.tsx";
 import { useBid } from "../components/useBid.tsx";
 import { useSale } from "../components/useSale.ts";
+import { isStill, useScroll, type Scroll } from "../components/useScroll.ts";
 import type { Kind, LotState, LotSummary } from "../lib/messages.ts";
+import { BlockChip } from "./BlockChip.tsx";
 import { Footer } from "./Footer.tsx";
 import styles from "./home.module.css";
 import { HomeNav } from "./HomeNav.tsx";
 
 const REST = 6000; // how long a finished lot stays on the block, in ms
 
-type BlockProps = { first: LotState; next: string | undefined; bidding: ReturnType<typeof useBid>; onNext: (lot: LotState) => void };
+type BlockProps = { first: LotState; next: string | undefined; bidding: ReturnType<typeof useBid>; scroll: Scroll | undefined; chip: RefObject<HTMLAnchorElement | null>; onNext: (lot: LotState) => void };
 
 /** The lot on the block. It stays until it closes, even if its close moves, and then the next one comes up. */
-function Block({ first, next, bidding, onNext }: BlockProps) {
+function Block({ first, next, bidding, scroll, chip, onNext }: BlockProps) {
   const { socket } = useSaleroom();
   const sale = useSale(first, bidding);
   const { open, item } = sale.lot;
+  const block = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (open || !next) return;
@@ -41,29 +44,60 @@ function Block({ first, next, bidding, onNext }: BlockProps) {
     return () => clearTimeout(timer);
   }, [open, next, socket]);
 
-  return (
-    <Stage
-      sale={sale}
-      after="The next lot comes up in a moment."
-      talk={`/lots/${item}#talk`}
-      more={
-        <Link href={`/lots/${item}`} className={styles.enter}>
-          Go to this lot
-          <ArrowRightIcon size={18} weight="bold" aria-hidden />
-        </Link>
+  // As the stage scrolls away, the object shrinks into the header, where its price and clock stay in sight.
+  useLayoutEffect(() => {
+    if (!scroll) return;
+    const { gsap, ScrollTrigger } = scroll;
+    const stage = block.current!;
+    const small = chip.current!;
+    const scene = gsap.context(() => {
+      const way = gsap.timeline({ defaults: { ease: "none" }, scrollTrigger: { trigger: stage, start: "top 84", end: "bottom 76", scrub: true, invalidateOnRefresh: true } });
+      if (!isStill()) {
+        const object = stage.querySelector<HTMLElement>("[data-object]")!;
+        // From where each of them lies in the layout, whatever the scene has done to it so far.
+        const middle = () => object.offsetLeft + object.offsetWidth / 2;
+        way.to(object, {
+          x: () => small.getBoundingClientRect().left + 24 - stage.getBoundingClientRect().left - middle(),
+          y: () => stage.offsetHeight - object.offsetTop - object.offsetHeight / 2,
+          scale: 0.12,
+          duration: 1,
+        }, 0);
+        way.from(small, { y: 26, scale: 0.7, duration: 0.2 }, 0.8);
       }
-    />
+      way.fromTo(small, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.2 }, 0.8);
+    });
+    ScrollTrigger.refresh();
+    return () => scene.revert();
+  }, [scroll]);
+
+  return (
+    <div id="block" ref={block}>
+      <Stage
+        sale={sale}
+        after="The next lot comes up in a moment."
+        talk={`/lots/${item}#talk`}
+        more={
+          <Link href={`/lots/${item}`} className={styles.enter}>
+            Go to this lot
+            <ArrowRightIcon size={18} weight="bold" aria-hidden />
+          </Link>
+        }
+      />
+    </div>
   );
 }
 
 export function Home({ block: firstBlock }: { block: LotState }) {
   const { connected, me } = useSaleroom();
   const bidding = useBid();
+  const scroll = useScroll();
+  const chip = useRef<HTMLAnchorElement>(null);
   const { lots, sold, mine, people, reads, watching, toggleWatch, dragged } = useSite();
   const [block, setBlock] = useState(firstBlock);
   const [filter, setFilter] = useState<Kind>();
 
   const next = lots.filter((lot) => lot.open && lot.item !== block.item).sort((a, b) => a.endsAt - b.endsAt)[0]?.item;
+  const onBlock = lots.find((lot) => lot.item === block.item);
   const others = lots.filter((lot) => lot.item !== block.item);
   // One tall card first and one wide card last make six lots fill the rows exactly.
   const tall = ["lantern", "bronze-lamp"].find((item) => item !== block.item);
@@ -74,11 +108,12 @@ export function Home({ block: firstBlock }: { block: LotState }) {
   return (
     <>
       <Header>
+        {onBlock && <BlockChip ref={chip} lot={onBlock} />}
         <HomeNav live={lots.filter((lot) => lot.open).length} />
       </Header>
 
       <main className={page.main}>
-        <Block key={block.item} first={block} next={next} bidding={bidding} onNext={setBlock} />
+        <Block key={block.item} first={block} next={next} bidding={bidding} scroll={scroll} chip={chip} onNext={setBlock} />
 
         <section id="room">
           <h2>In the room now</h2>
@@ -117,11 +152,13 @@ export function Home({ block: firstBlock }: { block: LotState }) {
           <ClosingBoard lots={lots} watching={watching} onWatch={toggleWatch} />
         </section>
 
-        <section id="instant">
-          <h2>Two bids, one instant</h2>
-          <p>An example lot stands at $300 with less than a second to go. Drag the two paddles to choose when each bid reaches the server, and let go to see what it decides.</p>
-          <TwoBids me={me?.paddle} />
-        </section>
+        <div id="instant" className={styles.walk}>
+          <section>
+            <h2>Two bids, one instant</h2>
+            <p>An example lot stands at $300 with less than a second to go. Pick a case, or drag the two paddles to choose when each bid reaches the server, and see what it decides.</p>
+            <TwoBids me={me?.paddle} scroll={scroll} />
+          </section>
+        </div>
 
         <section id="sold">
           <h2>Just sold</h2>

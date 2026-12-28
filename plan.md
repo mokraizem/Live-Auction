@@ -1,6 +1,6 @@
 # Live Auction: plan
 
-Last updated: 2026-12-28. Status: **steps 0 to 6 are built. Next: step 7, motion.**
+Last updated: 2026-12-28. Status: **steps 0 to 7 are built. Next: step 8, checks.**
 
 A real-time auction site where many people bid on the same object at once. Everyone sees the same price and the same clock, and the server decides who won. It is a portfolio piece, so it uses play money, a guest can bid within seconds, and the hard parts are visible to a visitor, not hidden in the code.
 
@@ -177,7 +177,7 @@ The five libraries overlap, and two of them moving the same element will fight. 
 | Library | Owns | Does not do |
 |---|---|---|
 | **Lenis** 1.3.32 | Smooth wheel scrolling on the home page | The lot page. Bidding needs plain, instant scrolling. |
-| **GSAP** 3.15.1 | Scroll-driven scenes: hero hand-off and the pinned "Two bids" scene (ScrollTrigger, Draggable) | Buttons, lists, drawers |
+| **GSAP** 3.15.1 | Scroll-driven scenes: the hero shrinking into the header, and "Two bids" standing still while the scroll runs its clock (ScrollTrigger) | Buttons, lists, drawers |
 | **Motion** 15.0.3 | React interface state: rows changing order, items entering and leaving, the tray, drag to tray, the paddle | Scroll scenes |
 | **Anime.js** 5.1.0 | Small precise details: rolling digits, drawing the price line, the "Sold" stamp, the connection pulse | Layout or anything React adds and removes |
 | **Three.js** 0.188.0 | The object you can turn around: one in the hero, one on each lot page | Backgrounds, particles, decoration, cards |
@@ -200,7 +200,7 @@ Real minified and gzipped sizes, from a test bundle of only the parts we need:
 |---|---|
 | Lenis | 7 KB |
 | Anime.js (animate, SVG, text, stagger) | 18 KB |
-| GSAP with ScrollTrigger and Draggable | 58 KB |
+| GSAP with ScrollTrigger (Draggable was counted too, but is not used) | 58 KB |
 | Motion for React | 61 KB |
 | Three.js with model loader | 158 KB |
 | Socket.IO client | 13 KB |
@@ -220,6 +220,7 @@ All together that is about 315 KB, too much to load at once. So:
 - 3D models are at most 1.6 MB each. The helmet is the largest at 1.54 MB, the rest are 0.2 to 1.5 MB.
 - Every effect cleans up when its component leaves.
 - Bids never wait for an animation. The number changes first, then it animates.
+- "Two bids" stands still with CSS `position: sticky`, not GSAP's pinning, so React and GSAP never move the same elements around, and the page has its full height from the start. Only on computers with a window 760 to 1300 px high. Elsewhere the first case plays once.
 - **Reduced motion:** no pinning, no smooth scroll, no spin. Changes become short fades. Everything still works.
 - **Targets on a mid-range phone:** main content within 2.5 s, response to input under 200 ms, layout shift under 0.1.
 
@@ -237,7 +238,7 @@ Everything done by dragging or double-clicking also has a button and works by ke
 | 2 | **On the block** (hero) | The lot closing soonest: object, price, clock. No slogan. | Drag turns the object and lets it coast. Hover a part to name it, click it to go there. Double click zooms in, again to reset. A row of numbered paddles is the room: whoever leads has theirs up. Hover one for the name. | Three.js, GSAP for the hand-off on scroll |
 | 3 | **In the room now** | Live lots as cards of different sizes on their colored papers. Each says how many people are in its room, and that button opens its chat. | Move across an object to turn it. Filter by kind. Drag a card into the tray, or double click its picture. Bid from the card. | Motion |
 | 4 | **Closing board** | All lots as a dense list, soonest first, like a departures board | Click a column to sort. Hover shows the photo at the cursor. The eye puts a row in the tray. Rows move as clocks extend. | Motion for rows, Anime.js for digits |
-| 5 | **Two bids, one instant** | How the server picks a winner when bids collide | Drag two bids along a time line, then release to see which is accepted and why. Double click resets. Scroll walks through it. | GSAP |
+| 5 | **Two bids, one instant** | How the server picks a winner when bids collide | Drag two bids along a time line, then release to see which is accepted and why. Four cases to pick from. Double click resets. Scroll walks through them, until you try something yourself. | GSAP |
 | 6 | **Just sold** | Recent results with their price climb | Move along the line to replay the bids. Click for the full history. Double click plays it back. | Anime.js |
 | 7 | **Footer** | Connection state, photo and model credits, source link | Hover shows the delay to the server. Click to ping. "Cut my connection" shows recovery. | Anime.js |
 
@@ -401,7 +402,7 @@ Each step ends with something you can open or run, the git commands, and an upda
 - [x] **4. Lot page.** Join, paddle, price, clock, history, price line, reconnecting. Checked with three browsers in one room, including a server restart in the middle. `/` is a simple list of lots until step 5.
 - [x] **5. Home page.** All seven sections on live data, and the watch tray, kept in this browser. **Room on every lot:** who is online, and live chat.
 - [x] **6. Demo bidders, the watch tray on every page with notices, results page.** Phones show the same page as a PC, shrunk to fit.
-- [ ] **7. Motion.** Lenis, GSAP scenes, the remaining Anime.js details, reduced motion. (The 3D viewer and rolling digits came forward to step 2.)
+- [x] **7. Motion.** Lenis, GSAP scenes, the remaining Anime.js details, reduced motion. (The 3D viewer and rolling digits came forward to step 2.)
 - [ ] **8. Checks.** Speed targets, keyboard and screen reader, phone sizes, the slop checklist. The browser bidding test becomes part of `dev test`.
 - [ ] **9. Launch.** A way to remove chat messages and block a guest, before strangers can write. Production images, hosting, README with a short recording for the portfolio.
 
