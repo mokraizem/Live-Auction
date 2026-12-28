@@ -2,7 +2,7 @@
 
 import { animate } from "animejs/animation";
 import { PlayIcon } from "@phosphor-icons/react";
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import type { Bid } from "../lib/messages.ts";
 import { formatCents } from "../lib/money.ts";
 import button from "./button.module.css";
@@ -44,7 +44,8 @@ export function PriceLine({ bids, startCents, stepCents, me, highlighted, onHigh
   const [width, setWidth] = useState(740);
   const [at, setAt] = useState<number>(); // the bid being looked at, counted from the first
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    setWidth(box.current!.clientWidth); // Safari can be seconds late with the first report
     const watch = new ResizeObserver(([entry]) => setWidth(entry!.contentRect.width));
     watch.observe(box.current!);
     return () => watch.disconnect();

@@ -61,7 +61,7 @@ export function Footer({ lots, reads }: Props) {
         <p>Every price on this page comes over one connection. Cut it and see what the page does.</p>
         <div className={styles.wire} data-cut={!connected || undefined}>
           <DesktopIcon size={32} weight="fill" aria-hidden />
-          <button type="button" onClick={measure} disabled={!connected} aria-label="Measure the delay again" title="Click to measure again">
+          <button type="button" onClick={measure} disabled={!connected} title="Click to measure again">
             <span ref={dot} className={styles.dot} />
             <span className={styles.delay}>{!connected ? "No connection" : delay === undefined ? "Measuring" : `${delay} ms there and back`}</span>
           </button>

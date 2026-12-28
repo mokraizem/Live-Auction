@@ -1,6 +1,6 @@
 # Live Auction: plan
 
-Last updated: 2026-12-28. Status: **steps 0 to 7 are built. Next: step 8, checks.**
+Last updated: 2026-12-28. Status: **steps 0 to 8 are built. Next: step 9, launch.**
 
 A real-time auction site where many people bid on the same object at once. Everyone sees the same price and the same clock, and the server decides who won. It is a portfolio piece, so it uses play money, a guest can bid within seconds, and the hard parts are visible to a visitor, not hidden in the code.
 
@@ -59,7 +59,7 @@ Versions are the current releases checked on 2026-12-27. They get pinned exactly
 | Database | PostgreSQL 18 | Row locks are what make bidding correct. |
 | Database access | `postgres` 4.4.0 with plain SQL files | The locking query is the heart of the project, so it should be readable, not hidden in an ORM. |
 | Input checks | Zod 4.6.7 | Every socket message is validated on the server. |
-| Tests | Vitest 5.1.2, Playwright 1.66.1 | Vitest for bid rules against real Postgres. Playwright joins in step 8, for two browsers bidding against each other. |
+| Tests | Vitest 5.1.2, playwright-core 1.66.1, axe-core 4.14.1 | Vitest runs everything against real Postgres. Playwright drives a real browser through the built site: two visitors bidding against each other, phone width, accessibility. |
 | Entry point | Caddy | Puts the site and the socket on one address, so login cookies work without cross-origin setup. |
 | Runtime | Node 26 LTS, in Docker | |
 
@@ -83,7 +83,7 @@ realtime/       Socket.IO server, auction closer, demo bidders
 lib/            message shapes used by both sides, first page data
 db/             numbered .sql migrations and seed lots
 public/         lots/ (pictures, credits) and models/ (3D)
-tests/          Vitest and Playwright
+tests/          Vitest, with Playwright in browser.test.ts
 Dockerfile  compose.yaml  Caddyfile  dev.bat  plan.md
 ```
 
@@ -151,20 +151,20 @@ Yellow means "you" and nothing else. Text contrast is at least 4.5:1.
 
 Merriam-Webster made "slop" its 2025 word of the year: "digital content of low quality that is produced usually in quantity by means of artificial intelligence." In web design it means pages that look assembled from defaults: nothing in them was decided for this product.
 
-**Check every screen against this before calling it done**
+**Check every screen against this before calling it done** (last pass: 2026-12-28, all pages, light and dark)
 
-- [ ] No purple or indigo gradients, glowing blobs, or gradient text.
-- [ ] No centered headline with a small label above it and two buttons below.
-- [ ] No row of three identical icon cards. Not everything is in a card.
-- [ ] No single word in the headline set in italics, serif or another color.
-- [ ] No cream background with a big serif title, and no black background with one neon accent.
-- [ ] No emoji as icons, no colored stripe down the side of a card.
-- [ ] No fake reviews, invented statistics or made-up customer logos. Demo bidders say "demo".
-- [ ] No stock phrases such as "seamless", "elevate" or "unlock". Copy names real things: lot, bid, paddle, sold.
-- [ ] Pictures come from credited 3D models of real kinds of object, not from an image generator.
-- [ ] Sections differ in layout because their content differs.
-- [ ] Every animation answers "what does this tell the visitor?" If nothing, it goes.
-- [ ] Swap the logo and the text: if it could be another company's site, redo it.
+- [x] No purple or indigo gradients, glowing blobs, or gradient text.
+- [x] No centered headline with a small label above it and two buttons below.
+- [x] No row of three identical icon cards. Not everything is in a card.
+- [x] No single word in the headline set in italics, serif or another color.
+- [x] No cream background with a big serif title, and no black background with one neon accent.
+- [x] No emoji as icons, no colored stripe down the side of a card.
+- [x] No fake reviews, invented statistics or made-up customer logos. Demo bidders say "demo".
+- [x] No stock phrases such as "seamless", "elevate" or "unlock". Copy names real things: lot, bid, paddle, sold.
+- [x] Pictures come from credited 3D models of real kinds of object, not from an image generator.
+- [x] Sections differ in layout because their content differs.
+- [x] Every animation answers "what does this tell the visitor?" If nothing, it goes.
+- [x] Swap the logo and the text: if it could be another company's site, redo it.
 
 **What makes it ours:** the paddle. You get a number when you join, and you bid by raising it.
 
@@ -223,12 +223,13 @@ All together that is about 315 KB, too much to load at once. So:
 - "Two bids" stands still with CSS `position: sticky`, not GSAP's pinning, so React and GSAP never move the same elements around, and the page has its full height from the start. Only on computers with a window 760 to 1300 px high. Elsewhere the first case plays once.
 - **Reduced motion:** no pinning, no smooth scroll, no spin. Changes become short fades. Everything still works.
 - **Targets on a mid-range phone:** main content within 2.5 s, response to input under 200 ms, layout shift under 0.1.
+- **Measured** on 2026-12-28, production build, Chrome slowed down to a mid-range phone on slow 4G: main picture after 1.0 s on the home page and 1.4 s on a lot page (before the last fixes), text after 0.6 s on the results page. Layout shift under 0.01. Taps answer in 90 to 210 ms, the kind filter being the slowest. Not measured on a real phone.
 
 ---
 
 ## 7. Front end, section by section
 
-Everything done by dragging or double-clicking also has a button and works by keyboard. Touch is covered too. Where one click opens a page, double click is not used, because the two would conflict.
+Everything done by dragging or double-clicking also has a button or a key: arrow keys turn the object, set the two bids, turn the number wheel and reorder the tray. Touch is covered too. Where one click opens a page, double click is not used, because the two would conflict.
 
 ### Home `/`
 
@@ -365,7 +366,7 @@ Only Docker Desktop is needed on the PC. No Node, no npm, no Postgres.
 | `web` | Next.js |
 | `realtime` | Socket.IO, auction closing, demo bidders |
 | `db` | `postgres:18-alpine` with a named volume. Not reachable from outside Docker. |
-| `test` | Vitest, on databases of its own. Runs only when asked. Playwright joins in step 8. |
+| `test` | Vitest, on databases of its own. Runs only when asked. It builds the site and runs all of it inside this one container, behind the same Caddyfile, for the browser test. It has its own image, with Caddy and a small Chromium, about 860 MB, downloaded the first time. |
 
 The realtime server applies new files from `db/` when it starts, so no separate service is needed for that.
 
@@ -385,7 +386,7 @@ The realtime server applies new files from `db/` when it starts, so no separate 
 | `dev down` | Stop and remove the containers. The data is kept. |
 | `dev restart` | Down, then start. |
 | `dev status`, `dev logs` | See what is running, follow the output. |
-| `dev test` | Run the checks: types, bidding and security. |
+| `dev test` | Run the checks: types, production build, bidding, security, and a browser visiting the site. |
 | `dev db` | Open a database prompt. |
 | `dev reset` | Also delete the data. Asks first. |
 
@@ -403,8 +404,8 @@ Each step ends with something you can open or run, the git commands, and an upda
 - [x] **5. Home page.** All seven sections on live data, and the watch tray, kept in this browser. **Room on every lot:** who is online, and live chat.
 - [x] **6. Demo bidders, the watch tray on every page with notices, results page.** Phones show the same page as a PC, shrunk to fit.
 - [x] **7. Motion.** Lenis, GSAP scenes, the remaining Anime.js details, reduced motion. (The 3D viewer and rolling digits came forward to step 2.)
-- [ ] **8. Checks.** Speed targets, keyboard and screen reader, phone sizes, the slop checklist. The browser bidding test becomes part of `dev test`.
-- [ ] **9. Launch.** A way to remove chat messages and block a guest, before strangers can write. Production images, hosting, README with a short recording for the portfolio.
+- [x] **8. Checks.** Speed targets, keyboard and screen reader, Firefox and Safari's engine, the slop checklist. Browser tests are part of `dev test`. Not checked: a real phone, a real Safari, a person using a screen reader, and 3D in Firefox (no graphics card where it was tested).
+- [ ] **9. Launch.** Take out the test page `/design`. A way to remove chat messages and block a guest, before strangers can write. Production images, hosting, README with a short recording for the portfolio.
 
 Motion is used from step 4, since the paddle needs it. The heavier scroll work waits until the site is good without it.
 

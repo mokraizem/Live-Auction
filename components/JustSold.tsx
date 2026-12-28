@@ -36,6 +36,7 @@ export function JustSold({ sold, me, long = false }: { sold: Sale[]; me: number 
     );
   }
 
+  const Title = long ? "h2" : "h3"; // the results page has no heading of its own above it
   const winner = (s: Sale) => (s.bids[0]!.paddle === me ? "you" : `${s.bids[0]!.name}, paddle ${s.bids[0]!.paddle}`);
 
   return (
@@ -58,7 +59,7 @@ export function JustSold({ sold, me, long = false }: { sold: Sale[]; me: number 
         ))}
       </ul>
       <div className={styles.climb}>
-        <h3>{sale.title}</h3>
+        <Title>{sale.title}</Title>
         <p>
           Sold to {winner(sale)} for {formatCents(sale.bids[0]!.cents)}. It started at {formatCents(sale.startCents)}.
         </p>

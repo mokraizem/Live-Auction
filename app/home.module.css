@@ -1,6 +1,11 @@
 .nav {
-  display: none;
+  display: flex;
   gap: var(--s1);
+}
+
+/* In a narrow window only the link to another page stays. */
+.nav a[href^="#"] {
+  display: none;
 }
 
 .nav a {
@@ -237,8 +242,8 @@
 }
 
 @media (min-width: 1024px) {
-  .nav {
-    display: flex;
+  .nav a[href^="#"] {
+    display: grid;
   }
 
   .lots {

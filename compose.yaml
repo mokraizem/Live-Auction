@@ -1,7 +1,7 @@
 name: live-auction
 
 x-app: &app
-  build: .
+  build: { context: ., target: app }
   image: live-auction-app
   init: true
   develop:
@@ -38,9 +38,12 @@ services:
     depends_on:
       db: { condition: service_healthy }
 
-  # Only runs for "dev test", on its own database.
+  # Only runs for "dev test", on its own databases. The browser test runs the whole site in here, so both names mean this container.
   test:
     <<: *app
+    build: { context: ., target: test }
+    image: live-auction-test
+    extra_hosts: ["web:127.0.0.1", "realtime:127.0.0.1"]
     profiles: [test]
     command: npm test
     environment:

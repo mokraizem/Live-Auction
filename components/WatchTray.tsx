@@ -4,7 +4,7 @@ import { EyeIcon, XIcon } from "@phosphor-icons/react";
 import { AnimatePresence, motion, Reorder } from "motion/react";
 import Image from "next/image";
 import Link from "next/link";
-import type { ReactNode, Ref } from "react";
+import type { KeyboardEvent, ReactNode, Ref } from "react";
 import type { LotSummary } from "../lib/messages.ts";
 import { Clock } from "./Clock.tsx";
 import styles from "./WatchTray.module.css";
@@ -20,6 +20,19 @@ type Props = {
 };
 
 export function WatchTray({ ref, lots, dragging, empty, notices, onOrder, onRemove }: Props) {
+  /** The arrow keys do what dragging sideways does. */
+  function move(e: KeyboardEvent<HTMLAnchorElement>, item: string) {
+    const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+    if (!by) return;
+    e.preventDefault();
+    const items = lots.map((l) => l.item);
+    const to = items.indexOf(item) + by;
+    if (to < 0 || to >= items.length) return;
+    onOrder(items.filter((i) => i !== item).toSpliced(to, 0, item));
+    const link = e.currentTarget;
+    requestAnimationFrame(() => link.focus()); // moving it in the page can drop the focus
+  }
+
   return (
     <aside className={styles.dock} aria-label="Watched lots">
       {notices}
@@ -35,7 +48,7 @@ export function WatchTray({ ref, lots, dragging, empty, notices, onOrder, onRemo
             <AnimatePresence initial={false}>
               {lots.map((lot) => (
                 <Reorder.Item key={lot.item} value={lot.item} className={styles.item} initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.6 }}>
-                  <Link href={`/lots/${lot.item}`} className={styles.open} draggable={false} aria-label={`Go to ${lot.title}`} title={lot.title}>
+                  <Link href={`/lots/${lot.item}`} className={styles.open} draggable={false} aria-label={`Go to ${lot.title}, or move it with the left and right arrow keys`} title={lot.title} onKeyDown={(e) => move(e, lot.item)}>
                     <span className="paper" style={{ ["--paper" as string]: `var(--${lot.kind})` }}>
                       <Image src={`/lots/${lot.item}.webp`} alt="" width={64} height={48} draggable={false} />
                     </span>

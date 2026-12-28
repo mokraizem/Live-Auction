@@ -55,8 +55,8 @@
   transition: opacity 0.2s;
 }
 
-.mark[style*="opacity: 0"],
-.viewer:not(.ready) .mark {
+/* Hidden round the back, and until the 3D view has put it in its place. */
+.mark:not([style*="opacity: 1"]) {
   visibility: hidden;
 }
 

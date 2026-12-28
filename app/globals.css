@@ -6,6 +6,11 @@
   box-sizing: border-box;
 }
 
+/* Keeps what a link or the Tab key goes to clear of the header and the tray. */
+html {
+  scroll-padding-block: 96px 112px;
+}
+
 body {
   margin: 0;
   background: var(--page);

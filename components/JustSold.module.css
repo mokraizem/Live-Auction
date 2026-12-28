@@ -89,7 +89,7 @@
   }
 }
 
-.climb h3 {
+.sold .climb :is(h2, h3) {
   font: var(--title-2);
 }
 

@@ -102,7 +102,7 @@ export function Talk({ chat, bids, bidders, demo, count, leader, me, connected, 
         <ul
           ref={list}
           className={styles.lines}
-          role="log"
+          aria-live="polite" // role="log" would take away the list
           aria-label="Chat and bids"
           tabIndex={0}
           onScroll={(e) => {

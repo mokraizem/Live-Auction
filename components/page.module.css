@@ -54,11 +54,6 @@
   font: var(--title-1);
 }
 
-.main section,
-.main > [id] {
-  scroll-margin-top: 96px;
-}
-
 .main section > p {
   max-width: 60ch;
   margin-top: var(--s1);

@@ -1,0 +1,105 @@
+import { spawn, type ChildProcess } from "node:child_process";
+import axe from "axe-core";
+import { chromium, type Browser, type BrowserContextOptions, type Page } from "playwright-core";
+import { afterAll, beforeAll, expect, test, vi } from "vitest";
+import { bid, openSaleroom } from "./saleroom.ts";
+
+// The whole site as visitors get it: the built pages and the socket server, behind the real Caddyfile.
+const SITE = "http://localhost:8080";
+const PAGES = ["/", "/lots/camera", "/results"];
+let room: Awaited<ReturnType<typeof openSaleroom>>;
+let browser: Browser;
+const running: ChildProcess[] = [];
+const broken: string[] = []; // errors in any page
+
+beforeAll(async () => {
+  room = await openSaleroom("test_browser", { port: 3001 });
+  running.push(spawn("node", ["node_modules/next/dist/bin/next", "start"], { stdio: "inherit" }), spawn("caddy", ["run"], { stdio: "ignore" }));
+  // Its own sandbox needs rights that a container does not give, and it only visits our pages.
+  browser = await chromium.launch({ executablePath: "/usr/bin/chromium-headless-shell", args: ["--no-sandbox", "--disable-dev-shm-usage"] });
+  await vi.waitFor(async () => expect((await fetch(SITE)).status).toBe(200), { timeout: 30_000, interval: 200 });
+}, 60_000);
+
+afterAll(async () => {
+  await browser?.close();
+  running.forEach((p) => p.kill());
+  await room?.close();
+});
+
+async function visit(path: string, options: BrowserContextOptions = {}): Promise<Page> {
+  const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce", ...options })).newPage();
+  page.setDefaultTimeout(10_000);
+  page.on("pageerror", (error) => broken.push(`${path}: ${error}`));
+  await page.goto(SITE + path);
+  return page;
+}
+
+/** Presses Tab until the element with this name has the focus. */
+async function tabTo(page: Page, name: RegExp) {
+  for (let i = 0; i < 60; i++) {
+    await page.keyboard.press("Tab");
+    if (name.test(await page.evaluate(() => document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.textContent ?? ""))) return;
+  }
+  throw new Error(`Tab never reached ${name}`);
+}
+
+test("two visitors bid against each other and talk, one of them with only a keyboard", async () => {
+  const [ann, ben] = await Promise.all([visit("/lots/lantern"), visit("/lots/lantern")]);
+  await ann.getByText("2 people in the room").waitFor();
+
+  await tabTo(ann, /^Bid \$/);
+  await ann.keyboard.press("Enter");
+  await ann.keyboard.type("Ann"); // the dialog opens on the name
+  await ann.keyboard.press("Enter");
+  await ann.getByText("You are leading").first().waitFor();
+
+  await ben.getByRole("button", { name: /^Bid \$/ }).click();
+  await ben.getByLabel("Your name").fill("Ben");
+  await ben.getByRole("button", { name: "Pick a free number for me" }).click();
+  await ben.getByRole("button", { name: /^Take paddle (?!27 )/ }).click();
+  await ben.getByText("You are leading").first().waitFor();
+  await ann.getByText("You were outbid").first().waitFor();
+
+  await ben.getByLabel("Your message").fill("Is the lantern original?");
+  await ben.keyboard.press("Enter");
+  await ann.getByRole("list", { name: "Chat and bids" }).getByText("Is the lantern original?").waitFor();
+}, 60_000);
+
+test("watched lots can be put in another order with the arrow keys", async () => {
+  const page = await visit("/");
+  const tray = page.getByRole("complementary", { name: "Watched lots" }).getByRole("link");
+  for (const lot of ["Radio and disc player", "Pilot's helmet with mask"]) await page.getByRole("button", { name: `Watch ${lot}` }).last().click();
+  await tray.nth(1).focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect.poll(() => tray.first().getAttribute("aria-label")).toContain("Pilot's helmet");
+  await expect.poll(() => tray.first().evaluate((link) => link === document.activeElement)).toBe(true);
+}, 30_000);
+
+test("a phone shows the page as wide as a computer does, also while a lot closes", async () => {
+  const page = await visit("/", { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  await page.getByText("7 live").waitFor();
+  await page.evaluate(() => {
+    const seen = window as unknown as { widest: number };
+    seen.widest = 0;
+    (function look() {
+      seen.widest = Math.max(seen.widest, document.documentElement.scrollWidth);
+      requestAnimationFrame(look);
+    })();
+  });
+  const guest = await room.guest(700);
+  const { id, start_cents } = await room.lot("lantern");
+  await bid(guest, id, start_cents + 10_000); // one that also beats the bids of the test above
+  await room.sql`update lots set ends_at = clock_timestamp() where item = 'lantern' and open`;
+  await page.locator("#sold").getByText("Lamp post with a hanging lantern").first().waitFor();
+  expect(await page.evaluate(() => (window as unknown as { widest: number }).widest)).toBe(1240);
+}, 30_000);
+
+test.each(PAGES.flatMap((path) => (["light", "dark"] as const).map((colorScheme) => ({ path, colorScheme }))))("$path has no accessibility faults, $colorScheme", async ({ path, colorScheme }) => {
+  const page = await visit(path, { colorScheme });
+  await page.locator("h1").waitFor();
+  await page.evaluate(axe.source);
+  const { violations } = await page.evaluate(() => (window as unknown as { axe: typeof axe }).axe.run());
+  expect(violations.map((v) => `${v.id}: ${v.nodes[0]!.html}`)).toEqual([]);
+}, 30_000);
+
+test("no page threw an error", () => expect(broken).toEqual([]));

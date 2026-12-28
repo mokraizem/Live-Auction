@@ -87,23 +87,60 @@ function Block({ first, next, bidding, scroll, chip, onNext }: BlockProps) {
   );
 }
 
-export function Home({ block: firstBlock }: { block: LotState }) {
+/** Every other lot as a card. The filter lives in here, so using it does not draw the rest of the page again. */
+function Room({ block, bidding }: { block: string; bidding: ReturnType<typeof useBid> }) {
   const { connected, me } = useSaleroom();
+  const { lots, mine, people, reads, watching, toggleWatch, dragged } = useSite();
+  const [filter, setFilter] = useState<Kind>();
+
+  const others = lots.filter((lot) => lot.item !== block);
+  // One tall card first and one wide card last make six lots fill the rows exactly.
+  const tall = ["lantern", "bronze-lamp"].find((item) => item !== block);
+  const wide = ["car", "radio"].find((item) => item !== block);
+  const place = (lot: LotSummary) => (lot.item === tall ? 0 : lot.item === wide ? 2 : 1);
+  const cards = others.filter((lot) => !filter || lot.kind === filter).sort((a, b) => place(a) - place(b));
+
+  return (
+    <section id="room">
+      <h2>In the room now</h2>
+      <p>
+        <span className="mouse">Move across an object to turn it. Drag its picture to the tray at the bottom, or double-click it, to watch it.</span>
+        <span className="touch">Slide across an object to turn it. Tap the eye to watch it.</span>
+      </p>
+      <KindFilter kinds={others.map((lot) => lot.kind)} filter={filter} onFilter={setFilter} />
+      <div className={styles.lots}>
+        <AnimatePresence mode="popLayout" initial={false}>
+          {cards.map((lot) => (
+            <LotCard
+              key={lot.item}
+              lot={lot}
+              place={reads && !connected ? "offline" : me && lot.leader === me.paddle ? "leading" : mine.includes(lot.lot) ? "outbid" : undefined}
+              shape={filter ? undefined : lot.item === tall ? "tall" : lot.item === wide ? "wide" : undefined}
+              people={people[lot.item] ?? 0}
+              watched={watching.includes(lot.item)}
+              waiting={bidding.waiting === lot.lot}
+              problem={bidding.problemWith(lot.lot)}
+              onWatch={() => toggleWatch(lot.item)}
+              onBid={() => bidding.bid(lot.lot, lot.nextCents)}
+              onDrag={(isDragging, e) => dragged(lot.item, isDragging, e)}
+            />
+          ))}
+        </AnimatePresence>
+      </div>
+    </section>
+  );
+}
+
+export function Home({ block: firstBlock }: { block: LotState }) {
+  const { me } = useSaleroom();
   const bidding = useBid();
   const scroll = useScroll();
   const chip = useRef<HTMLAnchorElement>(null);
-  const { lots, sold, mine, people, reads, watching, toggleWatch, dragged } = useSite();
+  const { lots, sold, reads, watching, toggleWatch } = useSite();
   const [block, setBlock] = useState(firstBlock);
-  const [filter, setFilter] = useState<Kind>();
 
   const next = lots.filter((lot) => lot.open && lot.item !== block.item).sort((a, b) => a.endsAt - b.endsAt)[0]?.item;
   const onBlock = lots.find((lot) => lot.item === block.item);
-  const others = lots.filter((lot) => lot.item !== block.item);
-  // One tall card first and one wide card last make six lots fill the rows exactly.
-  const tall = ["lantern", "bronze-lamp"].find((item) => item !== block.item);
-  const wide = ["car", "radio"].find((item) => item !== block.item);
-  const place = (lot: LotSummary) => (lot.item === tall ? 0 : lot.item === wide ? 2 : 1);
-  const cards = others.filter((lot) => !filter || lot.kind === filter).sort((a, b) => place(a) - place(b));
 
   return (
     <>
@@ -115,33 +152,7 @@ export function Home({ block: firstBlock }: { block: LotState }) {
       <main className={page.main}>
         <Block key={block.item} first={block} next={next} bidding={bidding} scroll={scroll} chip={chip} onNext={setBlock} />
 
-        <section id="room">
-          <h2>In the room now</h2>
-          <p>
-            <span className="mouse">Move across an object to turn it. Drag its picture to the tray at the bottom, or double-click it, to watch it.</span>
-            <span className="touch">Slide across an object to turn it. Tap the eye to watch it.</span>
-          </p>
-          <KindFilter kinds={others.map((lot) => lot.kind)} filter={filter} onFilter={setFilter} />
-          <div className={styles.lots}>
-            <AnimatePresence mode="popLayout" initial={false}>
-              {cards.map((lot) => (
-                <LotCard
-                  key={lot.item}
-                  lot={lot}
-                  place={reads && !connected ? "offline" : me && lot.leader === me.paddle ? "leading" : mine.includes(lot.lot) ? "outbid" : undefined}
-                  shape={filter ? undefined : lot.item === tall ? "tall" : lot.item === wide ? "wide" : undefined}
-                  people={people[lot.item] ?? 0}
-                  watched={watching.includes(lot.item)}
-                  waiting={bidding.waiting === lot.lot}
-                  problem={bidding.problemWith(lot.lot)}
-                  onWatch={() => toggleWatch(lot.item)}
-                  onBid={() => bidding.bid(lot.lot, lot.nextCents)}
-                  onDrag={(isDragging, e) => dragged(lot.item, isDragging, e)}
-                />
-              ))}
-            </AnimatePresence>
-          </div>
-        </section>
+        <Room block={block.item} bidding={bidding} />
 
         <section id="board">
           <h2>Closing board</h2>

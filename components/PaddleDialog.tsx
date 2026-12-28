@@ -33,6 +33,7 @@ type Props = {
 export function PaddleDialog({ bidCents, onDone, onClose }: Props) {
   const { socket } = useSaleroom();
   const dialog = useRef<HTMLDialogElement>(null);
+  const field = useRef<HTMLInputElement>(null);
   const [taken, setTaken] = useState<Set<number>>(new Set());
   const [number, setNumber] = useState(27);
   const [name, setName] = useState("");
@@ -50,6 +51,7 @@ export function PaddleDialog({ bidCents, onDone, onClose }: Props) {
 
   useEffect(() => {
     dialog.current!.showModal();
+    field.current!.focus(); // autoFocus runs before the dialog is open
     socket?.emit("paddle:taken", {}, (reply) => {
       if (!reply.ok) return;
       const busy = new Set(reply.taken);
@@ -116,7 +118,7 @@ export function PaddleDialog({ bidCents, onDone, onClose }: Props) {
 
         <label>
           Your name
-          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={20} required autoComplete="nickname" autoFocus aria-describedby="join-problem" />
+          <input ref={field} value={name} onChange={(e) => setName(e.target.value)} maxLength={20} required autoComplete="nickname" aria-describedby="join-problem" />
         </label>
         <p id="join-problem" className={styles.problem} role="alert">
           {problem}

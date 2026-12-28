@@ -71,7 +71,7 @@ export function LotCard({ ref, lot, place, shape, people, watched, waiting, prob
           <Kind size={20} weight="fill" aria-hidden />
           {name}
         </span>
-        <TurnOnHover slug={lot.item} alt="" sizes="(min-width: 640px) 50vw, 100vw" zoom={shape ? zooms[shape] : 1} />
+        <TurnOnHover slug={lot.item} alt="" sizes={`(min-width: 1024px) ${shape ? 50 : 25}vw, (min-width: 640px) 50vw, 100vw`} zoom={shape ? zooms[shape] : 1} />
       </div>
 
       <div className={styles.text}>

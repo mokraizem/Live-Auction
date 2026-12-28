@@ -74,10 +74,10 @@ export function ObjectViewer({ item, alt, lift = 0, active, onActive }: Props) {
 
   return (
     <div data-object className={`${styles.viewer} ${ready ? styles.ready : ""}`}>
-      <Image src={`/lots/${item}.webp`} alt={alt} width={1200} height={900} sizes="(min-width: 1024px) 60vw, 100vw" preload draggable={false} style={lift ? { height: `calc(100% - ${lift}px)`, objectFit: "contain" } : undefined} />
+      <Image src={`/lots/${item}.webp`} alt={alt} width={1200} height={900} sizes="(min-width: 1024px) 60vw, 100vw" preload fetchPriority="high" draggable={false} style={lift ? { height: `calc(100% - ${lift}px)`, objectFit: "contain" } : undefined} />
       <canvas
         ref={canvas}
-        role="img"
+        role="application"
         aria-label={`${alt}. Turn it with the arrow keys.`}
         tabIndex={ready ? 0 : -1}
         onPointerDown={(e) => {

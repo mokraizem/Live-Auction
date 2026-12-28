@@ -7,7 +7,7 @@ import { startServer } from "../realtime/server.ts";
 export type Client = Socket<ServerEvents, ClientEvents>;
 
 /** A fresh database and a running server, for one test file. */
-export async function openSaleroom(name: string, options?: { demo: boolean }) {
+export async function openSaleroom(name: string, options?: { demo?: boolean; port?: number }) {
   const admin = connect(process.env.DATABASE_URL!);
   await admin.unsafe(`drop database if exists ${name} with (force)`);
   await admin.unsafe(`create database ${name}`);
@@ -15,7 +15,7 @@ export async function openSaleroom(name: string, options?: { demo: boolean }) {
 
   const sql = connect(process.env.DATABASE_URL!.replace(/[^/]+$/, name));
   await migrate(sql);
-  let server = await startServer(sql, 0, options);
+  let server = await startServer(sql, options?.port ?? 0, options);
   const { port } = server; // kept over a restart
   const origin = `http://localhost:${port}`;
   const clients: Client[] = [];
