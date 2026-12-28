@@ -2,7 +2,8 @@ import type { Sql, TransactionSql } from "postgres";
 import type { Bid, Bidder, LotState, LotSummary, Refusal, Sale } from "../lib/messages.ts";
 
 const LATE = 15; // a bid with less than this many seconds left moves the close to this many seconds from now
-const SOLD_SHOWN = 6;
+export const SOLD_SHOWN = 6;
+const KEPT_DAYS = 7;
 const PAUSE = 20; // seconds between a sale and the next sale of the same item
 
 export type Accepted = { item: string; version: number; endsAt: number; nextCents: number; bid: Bid; outbid: string | null };
@@ -133,6 +134,7 @@ export async function readBoard(sql: Sql, item?: string): Promise<LotSummary[]> 
     condition: row.condition,
     open: row.open,
     endsAt: row.ends_at.getTime(),
+    startCents: row.start_cents,
     cents: row.price_cents ?? row.start_cents,
     nextCents: row.price_cents === null ? row.start_cents : row.price_cents + row.step_cents,
     leader: row.leader,
@@ -142,12 +144,12 @@ export async function readBoard(sql: Sql, item?: string): Promise<LotSummary[]> 
 }
 
 /** The last few lots that found a buyer, newest first, or one of them. */
-export async function readSold(sql: Sql, lot?: number): Promise<Sale[]> {
+export async function readSold(sql: Sql, most: number, lot?: number): Promise<Sale[]> {
   const rows = await sql`
     select lots.*, title, kind, start_cents, step_cents, ${lastBids(sql)} as bids
     from lots join items on slug = item
     where not open and price_cents is not null ${lot ? sql`and id = ${lot}` : sql``}
-    order by ends_at desc limit ${SOLD_SHOWN}`;
+    order by ends_at desc limit ${most}`;
   return rows.map((row) => ({
     lot: row.id,
     item: row.item,
@@ -158,6 +160,15 @@ export async function readSold(sql: Sql, lot?: number): Promise<Sale[]> {
     stepCents: row.step_cents,
     bids: row.bids,
   }));
+}
+
+/** Demo bidders sell something every minute, so sales do not stay forever. */
+export async function forgetSales(sql: Sql) {
+  await sql.begin(async (tx) => {
+    const old = tx`select id from lots where not open and ends_at < now() - ${KEPT_DAYS} * interval '1 day'`;
+    await tx`delete from bids where lot in (${old})`;
+    await tx`delete from lots where id in (${old})`;
+  });
 }
 
 /** The open lots this guest has bid on. */

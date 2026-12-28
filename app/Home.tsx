@@ -1,30 +1,27 @@
 "use client";
 
-import { ArrowRightIcon, SquaresFourIcon } from "@phosphor-icons/react";
-import { AnimatePresence, MotionConfig } from "motion/react";
+import { ArrowRightIcon } from "@phosphor-icons/react";
+import { AnimatePresence } from "motion/react";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
-import button from "../components/button.module.css";
+import { useEffect, useState } from "react";
 import { ClosingBoard } from "../components/ClosingBoard.tsx";
 import { Header } from "../components/Header.tsx";
 import { JustSold } from "../components/JustSold.tsx";
-import { kinds } from "../components/kinds.ts";
+import { KindFilter } from "../components/KindFilter.tsx";
 import { LotCard } from "../components/LotCard.tsx";
 import page from "../components/page.module.css";
 import { useSaleroom } from "../components/Saleroom.tsx";
+import { useSite } from "../components/Site.tsx";
 import { Stage } from "../components/Stage.tsx";
 import { TwoBids } from "../components/TwoBids.tsx";
 import { useBid } from "../components/useBid.tsx";
-import { useBoard } from "../components/useLot.ts";
 import { useSale } from "../components/useSale.ts";
-import { WatchTray } from "../components/WatchTray.tsx";
-import type { Kind, LotState, LotSummary, Sale } from "../lib/messages.ts";
+import type { Kind, LotState, LotSummary } from "../lib/messages.ts";
 import { Footer } from "./Footer.tsx";
 import styles from "./home.module.css";
 import { HomeNav } from "./HomeNav.tsx";
 
 const REST = 6000; // how long a finished lot stays on the block, in ms
-const WATCHED = "watching";
 
 type BlockProps = { first: LotState; next: string | undefined; bidding: ReturnType<typeof useBid>; onNext: (lot: LotState) => void };
 
@@ -59,39 +56,12 @@ function Block({ first, next, bidding, onNext }: BlockProps) {
   );
 }
 
-export function Home({ block: firstBlock, lots: firstLots, sold: firstSold }: { block: LotState; lots: LotSummary[]; sold: Sale[] }) {
+export function Home({ block: firstBlock }: { block: LotState }) {
   const { connected, me } = useSaleroom();
   const bidding = useBid();
-  const { lots, sold, mine, people, reads } = useBoard(firstLots, firstSold);
+  const { lots, sold, mine, people, reads, watching, toggleWatch, dragged } = useSite();
   const [block, setBlock] = useState(firstBlock);
   const [filter, setFilter] = useState<Kind>();
-  const [watching, setWatching] = useState<string[]>([]);
-  const [dragging, setDragging] = useState(false);
-  const tray = useRef<HTMLElement>(null);
-
-  useEffect(() => {
-    try {
-      const kept: unknown = JSON.parse(localStorage.getItem(WATCHED) ?? "[]");
-      if (Array.isArray(kept)) setWatching(kept.filter((item) => firstLots.some((lot) => lot.item === item)));
-    } catch {} // nothing kept, or storage is off
-  }, []);
-
-  function watch(items: string[]) {
-    setWatching(items);
-    try {
-      localStorage.setItem(WATCHED, JSON.stringify(items));
-    } catch {}
-  }
-
-  const toggleWatch = (item: string) => watch(watching.includes(item) ? watching.filter((w) => w !== item) : [...watching, item]);
-
-  function dropped(item: string, isDragging: boolean, e: PointerEvent) {
-    setDragging(isDragging);
-    if (isDragging || watching.includes(item)) return;
-    const box = tray.current!.getBoundingClientRect();
-    const near = 40;
-    if (e.clientX > box.left - near && e.clientX < box.right + near && e.clientY > box.top - near) watch([...watching, item]);
-  }
 
   const next = lots.filter((lot) => lot.open && lot.item !== block.item).sort((a, b) => a.endsAt - b.endsAt)[0]?.item;
   const others = lots.filter((lot) => lot.item !== block.item);
@@ -102,7 +72,7 @@ export function Home({ block: firstBlock, lots: firstLots, sold: firstSold }: { 
   const cards = others.filter((lot) => !filter || lot.kind === filter).sort((a, b) => place(a) - place(b));
 
   return (
-    <MotionConfig reducedMotion="user">
+    <>
       <Header>
         <HomeNav live={lots.filter((lot) => lot.open).length} />
       </Header>
@@ -112,24 +82,11 @@ export function Home({ block: firstBlock, lots: firstLots, sold: firstSold }: { 
 
         <section id="room">
           <h2>In the room now</h2>
-          <p>Move across an object to turn it. Drag its picture to the tray at the bottom, or double-click it, to watch it.</p>
-          <div className={styles.filters} role="group" aria-label="Kind of object">
-            <button type="button" className={button.button} aria-pressed={!filter} onClick={() => setFilter(undefined)}>
-              <SquaresFourIcon size={20} weight="fill" aria-hidden />
-              Everything
-            </button>
-            {(Object.keys(kinds) as Kind[])
-              .filter((kind) => kind === filter || others.some((lot) => lot.kind === kind))
-              .map((kind) => {
-                const { name, icon: Icon } = kinds[kind];
-                return (
-                  <button key={kind} type="button" className={button.button} style={{ ["--paper" as string]: `var(--${kind})` }} aria-pressed={filter === kind} onClick={() => setFilter(filter === kind ? undefined : kind)}>
-                    <Icon size={20} weight="fill" aria-hidden />
-                    {name}
-                  </button>
-                );
-              })}
-          </div>
+          <p>
+            <span className="mouse">Move across an object to turn it. Drag its picture to the tray at the bottom, or double-click it, to watch it.</span>
+            <span className="touch">Slide across an object to turn it. Tap the eye to watch it.</span>
+          </p>
+          <KindFilter kinds={others.map((lot) => lot.kind)} filter={filter} onFilter={setFilter} />
           <div className={styles.lots}>
             <AnimatePresence mode="popLayout" initial={false}>
               {cards.map((lot) => (
@@ -144,7 +101,7 @@ export function Home({ block: firstBlock, lots: firstLots, sold: firstSold }: { 
                   problem={bidding.problemWith(lot.lot)}
                   onWatch={() => toggleWatch(lot.item)}
                   onBid={() => bidding.bid(lot.lot, lot.nextCents)}
-                  onDrag={(isDragging, e) => dropped(lot.item, isDragging, e)}
+                  onDrag={(isDragging, e) => dragged(lot.item, isDragging, e)}
                 />
               ))}
             </AnimatePresence>
@@ -153,7 +110,10 @@ export function Home({ block: firstBlock, lots: firstLots, sold: firstSold }: { 
 
         <section id="board">
           <h2>Closing board</h2>
-          <p>Point at a row to see the object, or click it to go in.</p>
+          <p>
+            <span className="mouse">Point at a row to see the object, or click it to go in.</span>
+            <span className="touch">Tap a row to go in, or the eye to watch it.</span>
+          </p>
           <ClosingBoard lots={lots} watching={watching} onWatch={toggleWatch} />
         </section>
 
@@ -167,13 +127,16 @@ export function Home({ block: firstBlock, lots: firstLots, sold: firstSold }: { 
           <h2>Just sold</h2>
           <p>Pick a sale, then move along its line to go through the bids. Double-click the line to play it back.</p>
           <JustSold sold={sold} me={me?.paddle} />
+          <Link href="/results" className={styles.enter}>
+            All results
+            <ArrowRightIcon size={18} weight="bold" aria-hidden />
+          </Link>
         </section>
 
         <Footer lots={lots} reads={reads} />
       </main>
 
-      <WatchTray ref={tray} lots={watching.flatMap((item) => lots.find((lot) => lot.item === item) ?? [])} dragging={dragging} onOrder={watch} onRemove={toggleWatch} />
       {bidding.dialog}
-    </MotionConfig>
+    </>
   );
 }

@@ -75,6 +75,20 @@
   font: var(--subhead);
 }
 
+/* Beside or above a long list, the chosen sale stays in view. */
+.long .climb {
+  position: sticky;
+  top: 96px;
+  align-self: start;
+}
+
+@media (max-width: 1023px) {
+  .long .climb {
+    position: static;
+    order: -1;
+  }
+}
+
 .climb h3 {
   font: var(--title-2);
 }

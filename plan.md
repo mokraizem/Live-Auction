@@ -1,6 +1,6 @@
 # Live Auction: plan
 
-Last updated: 2026-12-27. Status: **steps 0 to 5 are built. Next: step 6, demo bidders, notices from the tray, and results.**
+Last updated: 2026-12-28. Status: **steps 0 to 6 are built. Next: step 7, motion.**
 
 A real-time auction site where many people bid on the same object at once. Everyone sees the same price and the same clock, and the server decides who won. It is a portfolio piece, so it uses play money, a guest can bid within seconds, and the hard parts are visible to a visitor, not hidden in the code.
 
@@ -112,7 +112,7 @@ Apple publishes no spacing scale or card radius for websites. The scale below is
 | Token | Value |
 |---|---|
 | Spacing | 4, 8, 12, 16, 24, 32, 48, 64, 96 px |
-| Page margin | 16 on phones, 24 on tablets, 48 on desktop |
+| Page margin | 48, less in a narrow window |
 | Card | radius 28, padding 12, so the photo inside has radius 16 |
 | Panel and tray | radius 36, padding 12, so a card-like item inside has radius 24 |
 | Buttons, tags, header | capsule |
@@ -126,7 +126,7 @@ Apple publishes no spacing scale or card radius for websites. The scale below is
 
 **Borders.** Cards have none. They separate from the page by background tone. Lists use inset separators. Only glass has an edge: a thin dark outer line and a light inner highlight, as in iOS 27.
 
-**Glass appears in three places only:** the header, the watch tray, and the bid bar on phones. It uses `backdrop-filter`. We do not imitate the light-bending effect, because it is costly and hurts legibility. With reduced transparency or increased contrast turned on, glass becomes a solid surface.
+**Glass appears in three places only:** the header, the watch tray, and the bid bar in narrow windows. It uses `backdrop-filter`. We do not imitate the light-bending effect, because it is costly and hurts legibility. With reduced transparency or increased contrast turned on, glass becomes a solid surface.
 
 **Type sizes** follow Apple's default iOS styles: 34/41, 28/34, 22/28, 20/25, 17/22, 15/20, 13/18, never below 11. The current price is the one exception and is much larger.
 
@@ -258,7 +258,7 @@ An address names the object, not one sale of it, so a link keeps working when th
 | 7 | **In the room** | Paddles of those watching. Hover for the name. Click to follow their bids. | Motion |
 | 8 | **Closing next** | The next four lots, live. Hover lifts the object, click goes in. | CSS |
 
-On phones, price and bid button stay in a glass bar at the bottom.
+In a narrow window, price and bid button stay in a glass bar at the bottom.
 
 ### Watch tray (glass, at the bottom of every page)
 
@@ -267,6 +267,14 @@ Drop a lot in it, drag to reorder, the cross removes, click goes to the lot. Mot
 ### Results `/results`
 
 Filter by clicking a category. Hover a row for its price line. Click to open. Double click replays the bidding. Motion and Anime.js.
+
+### Phones
+
+Decided by Mohammed on 2026-12-28: a phone shows exactly the PC page, sized to fit, not a layout of its own. `app/layout.tsx` asks phones to lay the page out 1240 px wide. Pinch zooms in, and turning the phone sideways makes it about twice as big. A phone layout with stacked or compact sections was tried and turned down.
+
+### Notices
+
+They rise from the watch tray on every page: outbid, one minute left, sold, won. Click goes to the lot, throwing one sideways dismisses it, and the mouse resting on it keeps it. None is shown for the lot you are looking at. Motion.
 
 ### Join
 
@@ -342,7 +350,7 @@ There is no such thing as an unauthenticated socket here. No system can be prove
 
 All nine are in place. `tests/security.test.ts` and `tests/chat.test.ts` try to break each one, except rule 5: encryption needs the real address, so it is set up and checked in step 9. The secure-only cookie switches on by itself in production.
 
-**Demo bidders** use the same bid function as people, each with a private limit so they stop. They bid less when several real people are in the room.
+**Demo bidders** (`realtime/demo.ts`) are five guests whose names end in "(demo)", which visitors cannot type. Three sit at each object. They use the same bid function as people, and each stops at a private limit, 15 to 60 percent over the start price. They answer a person within seconds, bid less when three or more real people are in the room, never write in the chat, and are not counted as people. Sales older than a week are deleted, since demo bidders keep making new ones.
 
 ---
 
@@ -392,7 +400,7 @@ Each step ends with something you can open or run, the git commands, and an upda
 - [x] **3. Bidding core.** Tables, bid function, closing. Test: 50 bids at the same instant give one correct winner. Test: restart mid-auction, and it still closes on time. **Socket security:** sessions, channel checks and limits, with a test for each rule.
 - [x] **4. Lot page.** Join, paddle, price, clock, history, price line, reconnecting. Checked with three browsers in one room, including a server restart in the middle. `/` is a simple list of lots until step 5.
 - [x] **5. Home page.** All seven sections on live data, and the watch tray, kept in this browser. **Room on every lot:** who is online, and live chat.
-- [ ] **6. Demo bidders, the watch tray on every page with notices, results page.**
+- [x] **6. Demo bidders, the watch tray on every page with notices, results page.** Phones show the same page as a PC, shrunk to fit.
 - [ ] **7. Motion.** Lenis, GSAP scenes, the remaining Anime.js details, reduced motion. (The 3D viewer and rolling digits came forward to step 2.)
 - [ ] **8. Checks.** Speed targets, keyboard and screen reader, phone sizes, the slop checklist. The browser bidding test becomes part of `dev test`.
 - [ ] **9. Launch.** A way to remove chat messages and block a guest, before strangers can write. Production images, hosting, README with a short recording for the portfolio.

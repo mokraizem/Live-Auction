@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
-import { readLot, readLots } from "../../../lib/lots.ts";
+import { readLot } from "../../../lib/lots.ts";
 import { LotPage } from "./LotPage.tsx";
 
 type Props = { params: Promise<{ item: string }> };
@@ -15,7 +15,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function Page({ params }: Props) {
   const { item } = await params;
-  const [lot, board] = await Promise.all([lotOf(item), readLots()]);
+  const lot = await lotOf(item);
   if (!lot) notFound();
-  return <LotPage key={item} first={lot} board={board} />;
+  return <LotPage key={item} first={lot} />;
 }

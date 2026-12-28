@@ -22,7 +22,7 @@ function Climb({ sale }: { sale: Sale }) {
   );
 }
 
-export function JustSold({ sold, me }: { sold: Sale[]; me: number | undefined }) {
+export function JustSold({ sold, me, long = false }: { sold: Sale[]; me: number | undefined; long?: boolean }) {
   const [chosen, setChosen] = useState<number>();
   const [pointed, setPointed] = useState<number>();
   const sale = sold.find((s) => s.lot === chosen) ?? sold[0];
@@ -39,7 +39,7 @@ export function JustSold({ sold, me }: { sold: Sale[]; me: number | undefined })
   const winner = (s: Sale) => (s.bids[0]!.paddle === me ? "you" : `${s.bids[0]!.name}, paddle ${s.bids[0]!.paddle}`);
 
   return (
-    <div className={styles.sold}>
+    <div className={`${styles.sold} ${long ? styles.long : ""}`}>
       <ul>
         {sold.map((s) => (
           <li key={s.lot}>

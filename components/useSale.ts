@@ -35,13 +35,14 @@ export function useSale(first: LotState, { bid, waiting, problemWith }: ReturnTy
 
   // Everyone here with a paddle, and whoever leads even if they have left.
   const others = people.bidders.filter((b) => b.paddle !== me?.paddle);
-  const bidders = [...others];
+  const bidders = [...others, ...people.demo];
   if (leader && leader.paddle !== me?.paddle && !bidders.some((b) => b.paddle === leader.paddle)) bidders.push(leader);
 
   return {
     lot,
     count: people.count,
     people: others,
+    demo: people.demo,
     bidders,
     leader,
     endsAt,

@@ -1,5 +1,16 @@
-.back {
-  text-decoration: none;
+.watch {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: var(--hit);
+  padding: 0;
+  border: 0;
+  background: none;
+  font: var(--headline);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  pointer-events: auto;
 }
 
 .columns {

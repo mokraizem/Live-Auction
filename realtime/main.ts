@@ -3,7 +3,7 @@ import { startServer } from "./server.ts";
 
 const sql = connect(process.env.DATABASE_URL!);
 await migrate(sql);
-const server = await startServer(sql, 3001);
+const server = await startServer(sql, 3001, { demo: true });
 console.log("realtime listening on 3001");
 
 process.on("SIGTERM", async () => {

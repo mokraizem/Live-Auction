@@ -1,7 +1,6 @@
 "use client";
 
-import { ArrowLeftIcon, ClockClockwiseIcon, CubeIcon, HandPalmIcon, StairsIcon, WrenchIcon } from "@phosphor-icons/react";
-import { MotionConfig } from "motion/react";
+import { ArrowLeftIcon, ClockClockwiseIcon, CubeIcon, EyeIcon, HandPalmIcon, StairsIcon, WrenchIcon } from "@phosphor-icons/react";
 import Link from "next/link";
 import button from "../../../components/button.module.css";
 import { Clock } from "../../../components/Clock.tsx";
@@ -11,39 +10,50 @@ import { objects } from "../../../components/objects.ts";
 import page from "../../../components/page.module.css";
 import { PriceLine } from "../../../components/PriceLine.tsx";
 import { useSaleroom } from "../../../components/Saleroom.tsx";
+import { useSite } from "../../../components/Site.tsx";
 import { Stage } from "../../../components/Stage.tsx";
 import { Talk } from "../../../components/Talk.tsx";
 import { useBid } from "../../../components/useBid.tsx";
 import { useChat } from "../../../components/useChat.ts";
 import { useSale } from "../../../components/useSale.ts";
-import type { LotState, LotSummary } from "../../../lib/messages.ts";
+import type { LotState } from "../../../lib/messages.ts";
 import { formatCents } from "../../../lib/money.ts";
 import styles from "./lot.module.css";
 
-export function LotPage({ first, board }: { first: LotState; board: LotSummary[] }) {
+export function LotPage({ first }: { first: LotState }) {
   const { connected, me } = useSaleroom();
+  const { watching, toggleWatch } = useSite();
   const bidding = useBid();
   const sale = useSale(first, bidding);
   const chat = useChat(first.item);
   const { lot, leader } = sale;
   const { credit } = objects[lot.item]!;
 
+  const watched = watching.includes(lot.item);
+  const watch = (
+    <button type="button" className={styles.watch} aria-pressed={watched} onClick={() => toggleWatch(lot.item)}>
+      <EyeIcon size={22} weight={watched ? "fill" : "regular"} aria-hidden />
+      {watched ? "Watching this lot" : "Watch this lot"}
+    </button>
+  );
+
   return (
-    <MotionConfig reducedMotion="user">
+    <>
       <Header>
-        <Link href="/" className={`${button.button} ${styles.back}`}>
+        <Link href="/" className={button.button}>
           <ArrowLeftIcon size={20} weight="bold" aria-hidden />
           All lots
         </Link>
       </Header>
 
       <main className={page.main}>
-        <Stage sale={sale} talk="#talk" after="It goes back on sale in a moment." said={chat.said} />
+        <Stage sale={sale} talk="#talk" more={watch} after="It goes back on sale in a moment." said={chat.said} />
 
         <Talk
           chat={chat}
           bids={lot.bids}
           bidders={sale.people}
+          demo={sale.demo}
           count={sale.count}
           leader={leader?.paddle}
           me={me}
@@ -95,11 +105,11 @@ export function LotPage({ first, board }: { first: LotState; board: LotSummary[]
 
         <section>
           <h2>Closing next</h2>
-          <LotTiles first={board} except={lot.item} most={4} />
+          <LotTiles except={lot.item} most={4} />
         </section>
       </main>
 
-      <div className={styles.bar}>
+      <div className={styles.bar} data-bar>
         <span>
           <small>{sale.status === "leading" ? "You lead" : leader ? `Paddle ${leader.paddle} leads` : "Starts at"}</small>
           <strong>{formatCents(leader?.cents ?? lot.startCents)}</strong>
@@ -112,6 +122,6 @@ export function LotPage({ first, board }: { first: LotState; board: LotSummary[]
       </div>
 
       {bidding.dialog}
-    </MotionConfig>
+    </>
   );
 }

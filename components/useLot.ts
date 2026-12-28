@@ -4,13 +4,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { Bidder, LotState, LotSummary, Sale, ServerEvents } from "../lib/messages.ts";
 import { useSaleroom } from "./Saleroom.tsx";
 
-type People = { count: number; bidders: Bidder[] };
+type People = { count: number; bidders: Bidder[]; demo: Bidder[] };
 
 /** A lot, kept up to date while the page is open. After a break it starts again from the server's full state. */
 export function useLot(item: string, first: LotState) {
   const { socket, connected } = useSaleroom();
   const [lot, setLot] = useState(first);
-  const [people, setPeople] = useState<People>({ count: 0, bidders: [] });
+  const [people, setPeople] = useState<People>({ count: 0, bidders: [], demo: [] });
 
   useEffect(() => {
     if (!socket || !connected) return;

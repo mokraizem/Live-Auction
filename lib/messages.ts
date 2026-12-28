@@ -30,6 +30,7 @@ export type LotSummary = {
   condition: string;
   open: boolean;
   endsAt: number;
+  startCents: number;
   cents: number; // the top bid, or the start price before there is one
   nextCents: number;
   leader: number | null; // a paddle
@@ -96,7 +97,7 @@ export type ServerEvents = {
   "board:lot": (lot: LotSummary) => void;
   "board:people": (message: { item: string; count: number }) => void;
   "board:sold": (sale: Sale) => void;
-  "room:people": (message: { item: string; count: number; bidders: Bidder[] }) => void; // the first 60 with a paddle
+  "room:people": (message: { item: string; count: number; bidders: Bidder[]; demo: Bidder[] }) => void; // the first 60 with a paddle; demo bidders are not counted
   "chat:message": (message: { item: string; message: ChatMessage }) => void;
   "chat:reactions": (message: { item: string; id: string; reactions: ChatMessage["reactions"] }) => void;
   "you:outbid": (message: { lot: number; item: string; cents: number }) => void;

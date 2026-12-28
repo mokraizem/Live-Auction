@@ -2,15 +2,14 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import type { LotSummary } from "../lib/messages.ts";
 import { Clock } from "./Clock.tsx";
 import styles from "./LotTiles.module.css";
 import { PriceRoll } from "./PriceRoll.tsx";
-import { useBoard } from "./useLot.ts";
+import { useSite } from "./Site.tsx";
 
 /** Links to the other lots, the one closing soonest first. */
-export function LotTiles({ first, except, most = 7 }: { first: LotSummary[]; except?: string; most?: number }) {
-  const lots = useBoard(first)
+export function LotTiles({ except, most }: { except: string; most: number }) {
+  const lots = useSite()
     .lots.filter((lot) => lot.item !== except)
     .sort((a, b) => Number(b.open) - Number(a.open) || a.endsAt - b.endsAt)
     .slice(0, most);

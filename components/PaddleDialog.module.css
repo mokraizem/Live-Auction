@@ -31,7 +31,7 @@
   overflow: hidden;
   height: 216px;
   margin: 0 calc(-1 * var(--s5));
-  touch-action: pan-y;
+  touch-action: pan-y pinch-zoom;
 }
 
 .wheel:focus-visible {

@@ -44,22 +44,6 @@
   translate: 3px;
 }
 
-.filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s2);
-  margin-bottom: var(--s4);
-}
-
-.filters [aria-pressed="true"] {
-  background: var(--paper, var(--ink));
-  color: #000;
-}
-
-.filters :first-child[aria-pressed="true"] {
-  color: var(--page);
-}
-
 .lots {
   display: grid;
   gap: var(--s4);

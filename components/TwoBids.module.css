@@ -67,7 +67,7 @@
   color: var(--page);
   font: 800 19px/1 var(--display);
   cursor: grab;
-  touch-action: pan-y;
+  touch-action: pan-y pinch-zoom;
   user-select: none;
 }
 

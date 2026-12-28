@@ -1,8 +1,88 @@
-.tray {
+/* The tray, with any notices above it. */
+.dock {
   position: fixed;
+  right: 0;
   bottom: max(var(--s4), env(safe-area-inset-bottom));
-  left: 50%;
+  left: 0;
   z-index: 15;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s2);
+  pointer-events: none;
+}
+
+.tray,
+.notice {
+  pointer-events: auto;
+}
+
+/* In a narrow window the bid bar of a lot is at the bottom, so the dock moves up. */
+@media (max-width: 1023px) {
+  :root:has([data-bar]) .dock {
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 68px);
+  }
+}
+
+.notices {
+  display: grid;
+  justify-items: center;
+  gap: var(--s2);
+}
+
+.notice {
+  display: flex;
+  align-items: center;
+  max-width: calc(100vw - 2 * var(--margin));
+  padding: 6px;
+  border-radius: 30px;
+  background: var(--surface);
+  box-shadow: 0 0 0 0.5px var(--separator), 0 8px 28px rgb(0 0 0 / 0.2);
+  cursor: grab;
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+}
+
+.notice:active {
+  cursor: grabbing;
+}
+
+.notice a {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  padding-right: var(--s2);
+  text-decoration: none;
+}
+
+.notice a > :first-child {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 24px;
+  background: var(--paper);
+  color: #000;
+}
+
+.notice strong {
+  display: block;
+  font: var(--headline);
+}
+
+.notice small {
+  color: var(--ink-2);
+  font: var(--subhead);
+}
+
+.notice > button {
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.tray {
   display: flex;
   align-items: center;
   max-width: calc(100vw - 2 * var(--margin));
@@ -11,7 +91,6 @@
   background: var(--glass-fill);
   box-shadow: var(--glass-edge);
   backdrop-filter: var(--glass-blur);
-  translate: -50%;
 }
 
 .waiting {

@@ -67,3 +67,16 @@ a {
   background: linear-gradient(var(--paper) 58%, color-mix(in oklab, var(--paper), black 14%) 76%);
   color: #000;
 }
+
+/* The same hint, worded for a mouse or for a finger. */
+@media (hover: hover) {
+  .touch {
+    display: none;
+  }
+}
+
+@media (hover: none) {
+  .mouse {
+    display: none;
+  }
+}

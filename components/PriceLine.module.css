@@ -5,7 +5,7 @@
 .line svg {
   display: block;
   border-radius: 12px;
-  touch-action: pan-y;
+  touch-action: pan-y pinch-zoom;
   cursor: crosshair;
 }
 

@@ -11,3 +11,4 @@ async function read<T>(path: string): Promise<T | undefined> {
 export const readLots = async () => (await read<LotSummary[]>("/lots"))!;
 export const readLot = (item: string) => read<LotState>(`/lots/${encodeURIComponent(item)}`);
 export const readSold = async () => (await read<Sale[]>("/sold"))!;
+export const readResults = async () => (await read<Sale[]>("/sold/all"))!;

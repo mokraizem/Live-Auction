@@ -46,6 +46,10 @@
   box-sizing: content-box;
 }
 
+.main section > h1 {
+  font: var(--large-title);
+}
+
 .main h2 {
   font: var(--title-1);
 }
@@ -153,12 +157,12 @@
     transition: opacity 0.2s;
   }
 
-  .block:has([aria-pressed="true"]) .title > :not(.note) {
+  .block:has(> :nth-child(2) [aria-pressed="true"]) .title > :not(.note) {
     visibility: hidden;
     opacity: 0;
   }
 
-  .block:has([aria-pressed="true"]) .note {
+  .block:has(> :nth-child(2) [aria-pressed="true"]) .note {
     max-width: 230px;
     padding: var(--s3) var(--s4);
     border-radius: 16px;

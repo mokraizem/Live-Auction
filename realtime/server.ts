@@ -1,16 +1,19 @@
+import { randomUUID } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import type { Sql } from "postgres";
 import { Server, type Socket } from "socket.io";
 import { z } from "zod";
 import { REACTIONS, type Bidder, type ClientEvents, type Reply, type ServerEvents } from "../lib/messages.ts";
-import { closeDue, lotsOf, openDue, placeBid, readBoard, readLot, readSold } from "./auction.ts";
+import { closeDue, forgetSales, lotsOf, openDue, placeBid, readBoard, readLot, readSold, SOLD_SHOWN } from "./auction.ts";
 import { forgetOld, react, readChat, say } from "./chat.ts";
+import { demoBid, demosAt, seatDemos } from "./demo.ts";
 import { cookieFor, createGuest, deleteExpired, deleteGuest, findGuest, livingGuests, renewGuest, secretFrom, takenPaddles, takePaddle, type Guest } from "./guests.ts";
 import { Limit } from "./limit.ts";
 
 const SOCKETS_PER_GUEST = 5;
 const PADDLES_SHOWN = 60;
+const RESULTS = 40; // on the results page
 
 type Data = { guest: string; me: Bidder | null };
 type Io = Server<ClientEvents, ServerEvents, Record<string, never>, Data>;
@@ -57,7 +60,8 @@ function fromOwnPage({ headers: { origin, host } }: IncomingMessage) {
 /** Caddy is the only way in, and it writes the visitor's address last. */
 const addressOf = (req: IncomingMessage) => String(req.headers["x-forwarded-for"] ?? req.socket.remoteAddress).split(",").at(-1)!.trim();
 
-export async function startServer(sql: Sql, port: number) {
+export async function startServer(sql: Sql, port: number, { demo = false } = {}) {
+  const demos = demo ? await seatDemos(sql) : [];
   const limits = {
     sessions: new Limit(0.2, 20), // new sessions per address
     connections: new Limit(1, 30), // sockets opened per address
@@ -96,7 +100,7 @@ export async function startServer(sql: Sql, port: number) {
 
   /** For the web server, which draws the first view of a page. Caddy does not pass these on to visitors. */
   async function read(res: ServerResponse, page: string, item: string | undefined) {
-    const body = page === "sold" ? await readSold(sql) : item ? await readLot(sql, item) : await readBoard(sql);
+    const body = page === "sold" ? await readSold(sql, item === "all" ? RESULTS : SOLD_SHOWN) : item ? await readLot(sql, item) : await readBoard(sql);
     res.writeHead(body ? 200 : 404, { "Content-Type": "application/json" }).end(JSON.stringify(body ?? null));
   }
 
@@ -146,13 +150,26 @@ export async function startServer(sql: Sql, port: number) {
   function tellPeople(item: string) {
     const people = peopleIn(item);
     const bidders = [...people.values()].filter((me) => me !== null).slice(0, PADDLES_SHOWN);
-    io.to(itemRoom(item)).emit("room:people", { item, count: people.size, bidders });
+    io.to(itemRoom(item)).emit("room:people", { item, count: people.size, bidders, demo: demosAt(demos, item).map(({ name, paddle }) => ({ name, paddle })) });
     io.to(BOARD).emit("board:people", { item, count: people.size });
   }
 
   async function tellBoard(item: string) {
     const [lot] = await readBoard(sql, item);
     if (lot) io.to(BOARD).emit("board:lot", lot);
+  }
+
+  /** The one way to bid, for people and demo bidders alike. */
+  async function bidAs(guest: string, message: { id: string; lot: number; cents: number }): Promise<Reply> {
+    const result = await placeBid(sql, guest, message);
+    if ("refused" in result) return { ok: false, reason: result.refused };
+    if ("accepted" in result) {
+      const { outbid, ...news } = result.accepted;
+      io.to(itemRoom(news.item)).emit("bid:accepted", { lot: message.lot, ...news });
+      if (outbid) io.to(guestRoom(outbid)).emit("you:outbid", { lot: message.lot, item: news.item, cents: message.cents });
+      await tellBoard(news.item);
+    }
+    return { ok: true };
   }
 
   const itemsOf = (socket: S) => [...socket.rooms].filter((room) => room.startsWith("item:")).map((room) => room.slice(5));
@@ -178,7 +195,7 @@ export async function startServer(sql: Sql, port: number) {
     "board:join": async (socket) => {
       if (!(await stillHere(socket.data.guest))) return { ok: false, reason: "signed-out" };
       await socket.join(BOARD);
-      const [lots, mine, sold] = await Promise.all([readBoard(sql), lotsOf(sql, socket.data.guest), readSold(sql)]);
+      const [lots, mine, sold] = await Promise.all([readBoard(sql), lotsOf(sql, socket.data.guest), readSold(sql, SOLD_SHOWN)]);
       return { ok: true, lots, mine, sold, people: Object.fromEntries(lots.map(({ item }) => [item, peopleIn(item).size])) };
     },
 
@@ -232,15 +249,7 @@ export async function startServer(sql: Sql, port: number) {
     "bid:place": async (socket, message) => {
       const { guest } = socket.data;
       if (!limits.bids.allows(guest)) return { ok: false, reason: "slow-down" };
-      const result = await placeBid(sql, guest, message);
-      if ("refused" in result) return { ok: false, reason: result.refused };
-      if ("accepted" in result) {
-        const { outbid, ...news } = result.accepted;
-        io.to(itemRoom(news.item)).emit("bid:accepted", { lot: message.lot, ...news });
-        if (outbid) io.to(guestRoom(outbid)).emit("you:outbid", { lot: message.lot, item: news.item, cents: message.cents });
-        await tellBoard(news.item);
-      }
-      return { ok: true };
+      return bidAs(guest, message);
     },
   };
 
@@ -279,11 +288,17 @@ export async function startServer(sql: Sql, port: number) {
     for (const closed of await closeDue(sql)) {
       io.to(itemRoom(closed.item)).emit("lot:closed", closed);
       await tellBoard(closed.item);
-      if (closed.winner) io.to(BOARD).emit("board:sold", (await readSold(sql, closed.lot))[0]!);
+      if (closed.winner) io.to(BOARD).emit("board:sold", (await readSold(sql, 1, closed.lot))[0]!);
     }
     for (const item of await openDue(sql)) {
       io.to(itemRoom(item)).emit("lot:opened", (await readLot(sql, item))!);
       await tellBoard(item);
+    }
+    if (!demos.length) return;
+    for (const lot of await readBoard(sql)) {
+      const offer = demoBid(lot, demosAt(demos, lot.item), peopleIn(lot.item).size);
+      // A refusal only means that someone was faster.
+      if (offer) await bidAs(offer.guest, { id: randomUUID(), lot: offer.lot, cents: offer.cents });
     }
   }
 
@@ -291,6 +306,7 @@ export async function startServer(sql: Sql, port: number) {
     Object.values(limits).forEach((limit) => limit.prune());
     await deleteExpired(sql);
     await forgetOld(sql);
+    await forgetSales(sql);
     const sockets = [...io.sockets.sockets.values()];
     const living = await livingGuests(sql, sockets.map((s) => s.data.guest));
     sockets.filter((s) => !living.has(s.data.guest)).forEach((s) => s.disconnect(true));

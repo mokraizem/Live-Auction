@@ -1,6 +1,8 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import type { ReactNode } from "react";
+import { Site } from "../components/Site.tsx";
+import { readLots, readSold } from "../lib/lots.ts";
 import { Saleroom } from "../components/Saleroom.tsx";
 import "./globals.css";
 
@@ -12,11 +14,20 @@ export const metadata: Metadata = {
   description: "Bid on old cameras, radios, lamps and toys, live, with play money.",
 };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+// Phones lay the page out as wide as a PC window and shrink it to the screen, so they show the very same page. Pinch to zoom in.
+export const viewport: Viewport = { width: 1240, initialScale: undefined }; // undefined takes away the default of 1, which would open the page zoomed in
+
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  // If the server is away, the page itself says so.
+  const [lots, sold] = await Promise.all([readLots(), readSold()]).catch(() => [[], []]);
   return (
     <html lang="en" className={bricolage.variable}>
       <body>
-        <Saleroom>{children}</Saleroom>
+        <Saleroom>
+          <Site firstLots={lots} firstSold={sold}>
+            {children}
+          </Site>
+        </Saleroom>
       </body>
     </html>
   );

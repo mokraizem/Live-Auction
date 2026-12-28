@@ -9,6 +9,8 @@
   border-radius: calc(var(--hit) / 2);
   background: var(--fill);
   font: var(--headline);
+  text-decoration: none;
+  white-space: nowrap;
   cursor: pointer;
   transition: scale 0.15s, filter 0.15s;
 }

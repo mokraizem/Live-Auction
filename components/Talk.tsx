@@ -32,6 +32,7 @@ type Props = {
   chat: ReturnType<typeof useChat>;
   bids: Bid[]; // shown between the messages
   bidders: Bidder[]; // here with a paddle, you left out
+  demo: Bidder[]; // listed with the rest, but not counted as people
   count: number; // everyone here
   leader: number | undefined;
   me: Bidder | null;
@@ -42,7 +43,7 @@ type Props = {
 };
 
 /** Who is in this lot's room, and what they say to each other. */
-export function Talk({ chat, bids, bidders, count, leader, me, connected, followed, onFollow, onJoin }: Props) {
+export function Talk({ chat, bids, bidders, demo, count, leader, me, connected, followed, onFollow, onJoin }: Props) {
   const [text, setText] = useState("");
   const [answering, setAnswering] = useState<ChatMessage>();
   const [open, setOpen] = useState<string>(); // the message whose buttons a tap has opened
@@ -251,7 +252,7 @@ export function Talk({ chat, bids, bidders, count, leader, me, connected, follow
         <h2>{count === 1 ? "1 person here" : `${count} people here`}</h2>
         <ul>
           <AnimatePresence initial={false}>
-            {people.map(({ paddle, name }) => (
+            {[...people, ...demo].map(({ paddle, name }) => (
               <motion.li key={paddle} layout initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 24 }}>
                 <button type="button" aria-pressed={followed === paddle} onClick={() => onFollow(paddle)} title={`Follow ${name}'s bids and messages`}>
                   <span className={`${styles.face} ${paddle === me?.paddle ? styles.you : ""}`}>{paddle}</span>

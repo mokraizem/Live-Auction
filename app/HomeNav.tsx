@@ -1,7 +1,9 @@
 "use client";
 
 import { motion } from "motion/react";
+import Link from "next/link";
 import { useState } from "react";
+import button from "../components/button.module.css";
 import styles from "./home.module.css";
 
 const places = [
@@ -23,6 +25,9 @@ export function HomeNav({ live }: { live: number }) {
           </a>
         ))}
       </nav>
+      <Link href="/results" className={button.button}>
+        Results
+      </Link>
       <span className={styles.live}>{live} live</span>
     </>
   );
