@@ -1,9 +1,6 @@
-import { ArrowUpRightIcon } from "@phosphor-icons/react/dist/ssr";
 import type { Metadata } from "next";
 import { Header } from "../../components/Header.tsx";
-import { objects } from "../../components/objects.ts";
 import page from "../../components/page.module.css";
-import { Saleroom } from "./Saleroom.tsx";
 import { Appearance, Colors, Corners } from "./tools.tsx";
 import styles from "./design.module.css";
 
@@ -28,8 +25,6 @@ export default function Design() {
       </Header>
 
       <main className={page.main}>
-        <Saleroom />
-
         <section>
           <h2>Color</h2>
           <p>Five papers for five kinds of object, and four colors that each say one thing. Click one to copy its name.</p>
@@ -54,21 +49,6 @@ export default function Design() {
             <Corners />
           </div>
         </section>
-
-        <footer className={styles.credits}>
-          <h2>Who made the objects</h2>
-          <ul>
-            {Object.values(objects).map(({ credit }) => (
-              <li key={credit.url}>
-                <a href={credit.url}>
-                  {credit.name}
-                  <ArrowUpRightIcon size={16} weight="bold" aria-hidden />
-                </a>
-                {credit.by}. {credit.licence}
-              </li>
-            ))}
-          </ul>
-        </footer>
       </main>
     </>
   );

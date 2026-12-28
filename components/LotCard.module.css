@@ -50,6 +50,20 @@
   font: var(--headline);
 }
 
+.text a:not(:hover) {
+  text-decoration: none;
+}
+
+.actions .people {
+  gap: 6px;
+  padding: 0 14px;
+}
+
+.problem {
+  color: var(--outbid);
+  font: var(--subhead);
+}
+
 .fact,
 .count {
   display: flex;

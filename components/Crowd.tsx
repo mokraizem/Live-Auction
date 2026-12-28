@@ -3,7 +3,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import type { Bidder } from "../lib/messages.ts";
 import styles from "./Crowd.module.css";
-
+import type { Said } from "./Stage.tsx";
 
 type Props = {
   bidders: Bidder[];
@@ -11,10 +11,11 @@ type Props = {
   highlighted: number | undefined;
   onHighlight: (paddle: number | undefined) => void;
   onPick: (paddle: number) => void; // a click
+  said?: Said;
 };
 
 /** The room, seen from behind: whoever holds the top bid has their paddle up. */
-export function Crowd({ bidders, leader, highlighted, onHighlight, onPick }: Props) {
+export function Crowd({ bidders, leader, highlighted, onHighlight, onPick, said }: Props) {
   return (
     <ul className={styles.crowd} aria-label="Bidders in the room">
       {bidders.map(({ paddle, name }, i) => (
@@ -34,9 +35,9 @@ export function Crowd({ bidders, leader, highlighted, onHighlight, onPick }: Pro
           >
             {paddle}
             <AnimatePresence>
-              {highlighted === paddle && (
-                <motion.span initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className={styles.name}>
-                  {name}
+              {(said?.paddle === paddle || highlighted === paddle) && (
+                <motion.span initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} className={`${styles.name} ${said?.paddle === paddle ? styles.said : ""}`}>
+                  {said?.paddle === paddle ? said.text : name}
                 </motion.span>
               )}
             </AnimatePresence>

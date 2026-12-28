@@ -1,25 +1,10 @@
-import { Connection } from "../components/Connection.tsx";
-import { Header } from "../components/Header.tsx";
-import { LotTiles } from "../components/LotTiles.tsx";
-import page from "../components/page.module.css";
-import { readLots } from "../lib/lots.ts";
+import { readLot, readLots, readSold } from "../lib/lots.ts";
+import { Home } from "./Home.tsx";
 
 export const dynamic = "force-dynamic";
 
-// shortcut: a plain list to get into the lots, replaced by the seven sections in step 5
-export default async function Home() {
-  return (
-    <>
-      <Header>
-        <Connection />
-      </Header>
-      <main className={page.main}>
-        <section>
-          <h2>On sale now</h2>
-          <p>Click one to go in and bid.</p>
-          <LotTiles first={await readLots()} />
-        </section>
-      </main>
-    </>
-  );
+export default async function Page() {
+  const [lots, sold] = await Promise.all([readLots(), readSold()]);
+  const soonest = lots.toSorted((a, b) => Number(b.open) - Number(a.open) || a.endsAt - b.endsAt)[0]!;
+  return <Home block={(await readLot(soonest.item))!} lots={lots} sold={sold} />;
 }

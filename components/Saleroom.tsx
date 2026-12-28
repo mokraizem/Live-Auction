@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { io, type Socket } from "socket.io-client";
 import type { Bidder, ClientEvents, ServerEvents } from "../lib/messages.ts";
 
@@ -14,6 +14,7 @@ type Room = {
   offset: number; // server clock minus this computer's clock, in ms
   delay: number | undefined; // there and back, in ms
   measure: () => void;
+  cut: (ms: number) => void; // drops the connection, and comes back after a while
 };
 
 const Context = createContext<Room | undefined>(undefined);
@@ -26,6 +27,8 @@ export function Saleroom({ children }: { children: ReactNode }) {
   const [connected, setConnected] = useState(false);
   const [me, setMe] = useState<Bidder | null>(null);
   const [clock, setClock] = useState<{ offset: number; delay?: number }>({ offset: 0 });
+
+  const cut = useRef<Room["cut"]>(() => {});
 
   function measure(s = socket) {
     const sent = Date.now();
@@ -70,6 +73,12 @@ export function Saleroom({ children }: { children: ReactNode }) {
       retry = setTimeout(enter, 1500);
     });
 
+    cut.current = (ms) => {
+      clearTimeout(retry);
+      s.disconnect();
+      retry = setTimeout(enter, ms);
+    };
+
     setSocket(s);
     enter();
     return () => {
@@ -79,5 +88,5 @@ export function Saleroom({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  return <Context value={{ socket, connected, me, setMe, offset: clock.offset, delay: clock.delay, measure: () => measure() }}>{children}</Context>;
+  return <Context value={{ socket, connected, me, setMe, offset: clock.offset, delay: clock.delay, measure: () => measure(), cut: (ms) => cut.current(ms) }}>{children}</Context>;
 }

@@ -1,6 +1,6 @@
 # Live Auction: plan
 
-Last updated: 2026-12-27. Status: **steps 0 to 4 are built. Next: step 5, the home page.**
+Last updated: 2026-12-27. Status: **steps 0 to 5 are built. Next: step 6, demo bidders, notices from the tray, and results.**
 
 A real-time auction site where many people bid on the same object at once. Everyone sees the same price and the same clock, and the server decides who won. It is a portfolio piece, so it uses play money, a guest can bid within seconds, and the hard parts are visible to a visitor, not hidden in the code.
 
@@ -33,12 +33,13 @@ Folder: `E:\Calude Work\Live Auction`. Repo: https://github.com/mokraizem/Live-A
 - Demo bidders, always labelled "demo", so a lone visitor still sees a live room.
 - A watch tray: drag lots in, get told when you are outbid or time is short.
 - Results: what sold, for how much, and how the bidding went.
+- A room on every lot: who is online now, and a live chat with answers and reactions. Added at Mohammed's request.
 - "Two bids, one instant": an interactive section showing how simultaneous bids are settled.
 - "Cut my connection": a button that drops the socket so visitors can watch the page recover.
 
 **Left out until you ask for it**
 
-Real payments, email accounts, selling your own items, chat, an admin panel, automatic max bids, several languages.
+Real payments, email accounts, selling your own items, an admin panel, automatic max bids, several languages.
 
 **What is sold:** old objects: a camera, a radio, lamps, a toy car, a pilot's helmet. Seven lots, each rendered from a free 3D model, so every one can be turned around. Credited on each lot page and in `public/lots/CREDITS.md`.
 
@@ -75,7 +76,8 @@ Versions are the current releases checked on 2026-12-27. They get pinned exactly
 ```
 app/            Next.js pages and sections
 app/lots/[item]/ the lot page
-app/design/     the design test page, with made-up bids
+app/Home.tsx    the home page, with its footer and navigation beside it
+app/design/     colors, type and corners on one page
 components/     shared UI; Saleroom.tsx holds the one socket, useLot.ts the live state
 realtime/       Socket.IO server, auction closer, demo bidders
 lib/            message shapes used by both sides, first page data
@@ -233,7 +235,7 @@ Everything done by dragging or double-clicking also has a button and works by ke
 |---|---|---|---|---|
 | 1 | **Header** (glass capsule) | Logo, live lot count, your paddle | Hover slides a highlight between items. Click opens. | Motion |
 | 2 | **On the block** (hero) | The lot closing soonest: object, price, clock. No slogan. | Drag turns the object and lets it coast. Hover a part to name it, click it to go there. Double click zooms in, again to reset. A row of numbered paddles is the room: whoever leads has theirs up. Hover one for the name. | Three.js, GSAP for the hand-off on scroll |
-| 3 | **In the room now** | Live lots as cards of different sizes on their colored papers | Move across an object to turn it. Filter by kind. Drag a card into the tray, or double click its picture. Bid from the card. | Motion |
+| 3 | **In the room now** | Live lots as cards of different sizes on their colored papers. Each says how many people are in its room, and that button opens its chat. | Move across an object to turn it. Filter by kind. Drag a card into the tray, or double click its picture. Bid from the card. | Motion |
 | 4 | **Closing board** | All lots as a dense list, soonest first, like a departures board | Click a column to sort. Hover shows the photo at the cursor. The eye puts a row in the tray. Rows move as clocks extend. | Motion for rows, Anime.js for digits |
 | 5 | **Two bids, one instant** | How the server picks a winner when bids collide | Drag two bids along a time line, then release to see which is accepted and why. Double click resets. Scroll walks through it. | GSAP |
 | 6 | **Just sold** | Recent results with their price climb | Move along the line to replay the bids. Click for the full history. Double click plays it back. | Anime.js |
@@ -252,8 +254,9 @@ An address names the object, not one sale of it, so a link keeps working when th
 | 3 | **Paddle** | Drag the paddle up past the line to bid, or click "Bid $120". Drag back to cancel. Double click the amount to type your own. | Motion |
 | 4 | **Bid history** | New bids push in at the top. Hover a bidder to highlight all their bids. The same bid lights up on the price line. | Motion |
 | 5 | **How the price climbed** | Move along the line to see each bid. Double click or "Replay" draws it again. Also as a table. | Anime.js |
-| 6 | **In the room** | Paddles of those watching. Hover for the name. Click to follow their bids. | Motion |
-| 7 | **Closing next** | The next four lots, live. Hover lifts the object, click goes in. | CSS |
+| 6 | **Room chat and who is here** (right under the stage) | Click a person to follow their bids and messages. Point at a message to react or answer, double click it for a heart. What someone writes also hangs over their paddle on the stage. | Motion |
+| 7 | **In the room** | Paddles of those watching. Hover for the name. Click to follow their bids. | Motion |
+| 8 | **Closing next** | The next four lots, live. Hover lifts the object, click goes in. | CSS |
 
 On phones, price and bid button stay in a glass bar at the bottom.
 
@@ -304,15 +307,20 @@ Loading, empty, reconnecting (last known price, marked as old, bidding disabled)
 | `lot:join` (answered with the full state), `lot:leave` | `bid:accepted` (the bid, new close, next amount, version) |
 | `bid:place` (bid id, lot, amount), answered with accepted or a reason | `room:people` (how many, and the names and paddles of the first 12) |
 | `board:join` (answered with all lots) | `board:lot` (one lot's new price or state) |
-| `paddle:taken` (answered with the numbers in use) | |
+| `paddle:taken` (answered with the numbers in use) | `board:people` (how many are in a lot's room), `board:sold` (a finished sale with its bids) |
+| `chat:join` (answered with the last 60 messages), `chat:leave` | `chat:message` |
+| `chat:send` (message id, item, text, what it answers), `chat:react` | `chat:reactions` (the paddles behind each reaction) |
 | `clock:read` | `you:outbid`, only to the person outbid |
 
-**Tables** (`db/001_tables.sql`)
+**Chat.** One per item, so it goes on when the item is sold again. Kept for a day. Up to 280 letters, shown as plain text.
+
+**Tables** (`db/001_tables.sql`, `db/003_chat.sql`)
 
 - `guests`: one per browser session. Hash of the secret, expiry, name, paddle number.
 - `items`: the seven objects, with start price, step and how long a sale runs.
 - `lots`: one row per sale of an item. Price, leader, close, version.
 - `bids`: id (made by the browser, unique), lot, guest, name and paddle as the room saw them, amount, time.
+- `messages` and `reactions`: the chat. The name and paddle come from the session, never from the message.
 
 An item goes back on sale 20 seconds after it closes. A sale without bids is run again in the same row, so quiet days do not fill the database.
 
@@ -324,15 +332,15 @@ There is no such thing as an unauthenticated socket here. No system can be prove
 
 1. **Session first.** The site gives every visitor a session before the page opens a socket: a long random secret in a cookie that page scripts cannot read, that is never sent from other sites, and that is sent only over HTTPS in production. The database keeps only a hash of it.
 2. **Checked at connection.** No valid session, no socket. Identity comes only from that session. A name or guest id sent in a message is ignored.
-3. **Checked per channel.** Joining a lot's channel is a request the server approves or refuses. The browser cannot name channels itself. Personal notices, such as "you were outbid", go to a channel only that guest's sockets are in.
-4. **Checked per action.** Watching needs a session. Bidding also needs a name and paddle number. Session expiry is checked again on every bid.
+3. **Checked per channel.** Joining a lot's channel or its chat is a request the server approves or refuses. The browser cannot name channels itself. Personal notices, such as "you were outbid", go to a channel only that guest's sockets are in.
+4. **Checked per action.** Watching needs a session. Bidding, writing and reacting also need a name and paddle number, and writing only works inside that chat. Session expiry is checked again on every bid.
 5. **Encrypted.** `wss://` only in production. Plain `ws://` is used only on this PC.
 6. **Own pages only.** Connections from any other site, or with no origin, are refused.
 7. **Strict messages.** Unknown messages and wrong shapes are refused with Zod. A message can be at most 4 KB.
-8. **Limits.** 5 bids and 20 messages per second per guest, 5 sockets per guest, and per address 60 new sockets and 12 new sessions a minute. A flood or a message our pages never send ends the connection.
+8. **Limits.** 5 chat messages at once, then one every 2 seconds. 5 bids and 20 messages per second per guest, 5 sockets per guest, and per address 60 new sockets and 12 new sessions a minute. A flood or a message our pages never send ends the connection.
 9. **Ending a session** disconnects all its sockets at once.
 
-All nine are in place. `tests/security.test.ts` tries to break each one, except rule 5: encryption needs the real address, so it is set up and checked in step 9. The secure-only cookie switches on by itself in production.
+All nine are in place. `tests/security.test.ts` and `tests/chat.test.ts` try to break each one, except rule 5: encryption needs the real address, so it is set up and checked in step 9. The secure-only cookie switches on by itself in production.
 
 **Demo bidders** use the same bid function as people, each with a private limit so they stop. They bid less when several real people are in the room.
 
@@ -383,11 +391,11 @@ Each step ends with something you can open or run, the git commands, and an upda
 - [x] **2. Design.** Working hero, cards, board, tray, colors and type on one test page, light and dark, with made-up bids. Second round: colored papers, icons, 3D camera, more to do with the mouse. **You approve the look here, before any section is built.**
 - [x] **3. Bidding core.** Tables, bid function, closing. Test: 50 bids at the same instant give one correct winner. Test: restart mid-auction, and it still closes on time. **Socket security:** sessions, channel checks and limits, with a test for each rule.
 - [x] **4. Lot page.** Join, paddle, price, clock, history, price line, reconnecting. Checked with three browsers in one room, including a server restart in the middle. `/` is a simple list of lots until step 5.
-- [ ] **5. Home page.** All seven sections, working without scroll effects or 3D.
-- [ ] **6. Demo bidders, watch tray, results.**
+- [x] **5. Home page.** All seven sections on live data, and the watch tray, kept in this browser. **Room on every lot:** who is online, and live chat.
+- [ ] **6. Demo bidders, the watch tray on every page with notices, results page.**
 - [ ] **7. Motion.** Lenis, GSAP scenes, the remaining Anime.js details, reduced motion. (The 3D viewer and rolling digits came forward to step 2.)
 - [ ] **8. Checks.** Speed targets, keyboard and screen reader, phone sizes, the slop checklist. The browser bidding test becomes part of `dev test`.
-- [ ] **9. Launch.** Production images, hosting, README with a short recording for the portfolio.
+- [ ] **9. Launch.** A way to remove chat messages and block a guest, before strangers can write. Production images, hosting, README with a short recording for the portfolio.
 
 Motion is used from step 4, since the paddle needs it. The heavier scroll work waits until the site is good without it.
 

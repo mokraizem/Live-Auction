@@ -62,6 +62,8 @@
 }
 
 .open {
+  text-decoration: none;
+  cursor: inherit;
   display: flex;
   align-items: center;
   gap: var(--s2);
@@ -94,4 +96,11 @@
 
 .remove:hover {
   background: var(--fill);
+}
+
+/* Without a mouse nothing can be dropped in it, so it waits until there is something to show. */
+@media (max-width: 1023px) {
+  .none {
+    display: none;
+  }
 }

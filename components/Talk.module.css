@@ -1,0 +1,353 @@
+.talk {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s5) var(--s7);
+  margin-top: calc(var(--s7) - var(--s9));
+  padding: var(--s5) var(--s4) var(--s4);
+  border-radius: var(--r-panel);
+  background: var(--surface);
+}
+
+.talk h2 {
+  font: var(--title-2);
+}
+
+.talk ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chat {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  min-width: 0;
+}
+
+.lines {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  height: 380px;
+  margin: 0 -8px !important;
+  padding: 0 8px !important;
+}
+
+.quiet {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--s2);
+  height: 100%;
+  color: var(--ink-2);
+  text-align: center;
+}
+
+.bid {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: var(--s2) 0 var(--s2) 56px;
+  color: var(--ink-2);
+  font: var(--subhead);
+}
+
+.message {
+  position: relative;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 0 var(--s3);
+  padding: var(--s2) 0;
+}
+
+.message[data-same] {
+  padding-top: 0;
+}
+
+.message[data-same] .body {
+  grid-column: 2;
+}
+
+.message,
+.bid {
+  transition: opacity 0.2s;
+}
+
+.lines [data-faded] {
+  opacity: 0.35 !important;
+}
+
+.face {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 22px;
+  background: var(--fill);
+  color: var(--ink);
+  font: 800 15px/1 var(--display);
+}
+
+button.face {
+  cursor: pointer;
+}
+
+.you {
+  background: var(--you);
+  color: var(--on-you);
+}
+
+.by {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s2);
+}
+
+.by time {
+  color: var(--ink-2);
+  font: var(--footnote);
+}
+
+.text {
+  overflow-wrap: anywhere;
+}
+
+.quote {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--ink-2);
+  font: var(--subhead);
+}
+
+.quote svg {
+  flex: none;
+}
+
+.quote span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.quote button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--hit);
+  height: var(--hit);
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.given {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.given button {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  margin-top: 6px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--fill);
+  font: var(--subhead);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.given .yours {
+  background: var(--you);
+  color: var(--on-you);
+}
+
+/* The buttons for one message: under the mouse, by keyboard, or after a tap. */
+.tools {
+  position: absolute;
+  top: -10px;
+  right: 0;
+  z-index: 1;
+  display: flex;
+  border-radius: 22px;
+  background: var(--page);
+  box-shadow: 0 0 0 1px var(--separator);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.message:first-child .tools {
+  top: 0;
+}
+
+.message:focus-within .tools,
+.message[data-open] .tools {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+@media (hover: hover) {
+  .message:hover .tools {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+.tools button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: var(--hit);
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  transition: scale 0.15s;
+}
+
+.tools button:hover {
+  scale: 1.25;
+}
+
+.newer {
+  position: absolute;
+  right: 0;
+  bottom: 72px;
+  left: 0;
+  z-index: 2;
+  width: max-content;
+  margin: 0 auto;
+}
+
+.write {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+
+.write input {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--hit);
+  padding: 0 var(--s4);
+  border: 1px solid var(--ink-2);
+  border-radius: 22px;
+  background: var(--surface);
+}
+
+.write > span {
+  color: var(--ink-2);
+  font: var(--subhead);
+  font-variant-numeric: tabular-nums;
+}
+
+.write .send:enabled {
+  background: var(--ink);
+  color: var(--page);
+}
+
+.problem {
+  margin-top: var(--s2);
+  color: var(--outbid);
+  font: var(--subhead);
+}
+
+.problem:empty {
+  display: none;
+}
+
+.here ul {
+  overflow-y: auto;
+  max-height: 400px;
+  margin: var(--s2) calc(-1 * var(--s1)) 0;
+}
+
+.here li button {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  width: 100%;
+  min-height: 52px;
+  padding: var(--s1) var(--s3) var(--s1) var(--s1);
+  border: 0;
+  border-radius: 26px;
+  background: none;
+  font: var(--headline);
+  text-align: left;
+  cursor: pointer;
+}
+
+.here li button:hover {
+  background: var(--fill);
+}
+
+.here li button:hover .face:not(.you) {
+  background: var(--surface);
+}
+
+.here li button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--page);
+}
+
+.person {
+  overflow: hidden;
+  flex: 1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.person small {
+  margin-left: var(--s2);
+  opacity: 0.7;
+  font: var(--subhead);
+}
+
+.leads {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font: var(--subhead);
+}
+
+.here p {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: 44px;
+  padding-left: var(--s3);
+  color: var(--ink-2);
+}
+
+@media (max-width: 1023px) {
+  .here {
+    order: -1;
+  }
+
+  .here ul {
+    display: flex;
+    overflow-x: auto;
+  }
+
+  .here li {
+    flex: none;
+  }
+}
+
+@media (min-width: 1024px) {
+  .talk {
+    grid-template-columns: minmax(0, 1fr) 300px;
+    padding: var(--s6);
+  }
+}

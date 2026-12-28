@@ -24,7 +24,7 @@ function Choice({ number, x, taken, chosen, onPick }: { number: number; x: Motio
 }
 
 type Props = {
-  bidCents: number;
+  bidCents: number | undefined; // the bid that waits for it, if any
   onDone: (me: Bidder) => void;
   onClose: () => void;
 };
@@ -123,7 +123,7 @@ export function PaddleDialog({ bidCents, onDone, onClose }: Props) {
         </p>
         <button type="submit" className={`${button.button} ${button.bid}`} disabled={isTaken || sending || !name.trim()}>
           <HandPalmIcon size={20} weight="fill" aria-hidden />
-          {isTaken ? `Paddle ${number} is taken` : `Take paddle ${number} and bid ${formatCents(bidCents)}`}
+          {isTaken ? `Paddle ${number} is taken` : bidCents === undefined ? `Take paddle ${number}` : `Take paddle ${number} and bid ${formatCents(bidCents)}`}
         </button>
         <button type="button" className={button.button} onClick={() => dialog.current!.close()}>
           Just watch

@@ -3,25 +3,26 @@
 import { ArrowDownIcon, ArrowUpIcon, ClockIcon, EyeIcon, GavelIcon, TagIcon, type Icon } from "@phosphor-icons/react";
 import { motion, useMotionValue, useSpring } from "motion/react";
 import Image from "next/image";
+import Link from "next/link";
 import { useState } from "react";
+import type { LotSummary } from "../lib/messages.ts";
 import button from "./button.module.css";
 import { Clock } from "./Clock.tsx";
 import styles from "./ClosingBoard.module.css";
 import { kinds } from "./kinds.ts";
-import { top, type Lot } from "./lots.ts";
 import { PriceRoll } from "./PriceRoll.tsx";
 
-const columns: { name: string; icon: Icon; value: (lot: Lot) => number }[] = [
-  { name: "Time left", icon: ClockIcon, value: (l) => l.endsAt ?? 0 },
-  { name: "Price", icon: TagIcon, value: (l) => top(l).cents },
-  { name: "Bids", icon: GavelIcon, value: (l) => l.bids.length },
+const columns: { name: string; icon: Icon; value: (lot: LotSummary) => number }[] = [
+  { name: "Time left", icon: ClockIcon, value: (l) => (l.open ? l.endsAt : Infinity) },
+  { name: "Price", icon: TagIcon, value: (l) => l.cents },
+  { name: "Bids", icon: GavelIcon, value: (l) => l.bids },
 ];
 
-type Props = { lots: Lot[]; watching: string[]; onWatch: (id: string) => void; onOpen: (id: string) => void };
+type Props = { lots: LotSummary[]; watching: string[]; onWatch: (item: string) => void };
 
-export function ClosingBoard({ lots, watching, onWatch, onOpen }: Props) {
+export function ClosingBoard({ lots, watching, onWatch }: Props) {
   const [sort, setSort] = useState({ column: 0, up: true });
-  const [pointed, setPointed] = useState<Lot>();
+  const [pointed, setPointed] = useState<LotSummary>();
   const x = useMotionValue(0);
   const y = useMotionValue(0);
   const spring = { stiffness: 500, damping: 40 };
@@ -29,7 +30,7 @@ export function ClosingBoard({ lots, watching, onWatch, onOpen }: Props) {
   const followY = useSpring(y, spring);
 
   const { value } = columns[sort.column]!;
-  const rows = lots.toSorted((a, b) => (value(a) - value(b)) * (sort.up ? 1 : -1));
+  const rows = lots.toSorted((a, b) => (value(a) === value(b) ? 0 : (value(a) - value(b)) * (sort.up ? 1 : -1)));
   const Arrow = sort.up ? ArrowUpIcon : ArrowDownIcon;
 
   return (
@@ -59,10 +60,10 @@ export function ClosingBoard({ lots, watching, onWatch, onOpen }: Props) {
       >
         {rows.map((lot) => {
           const Kind = kinds[lot.kind].icon;
-          const watched = watching.includes(lot.id);
+          const watched = watching.includes(lot.item);
           return (
             <motion.li
-              key={lot.id}
+              key={lot.item}
               layout="position"
               transition={{ type: "spring", stiffness: 420, damping: 38 }}
               style={{ ["--paper" as string]: `var(--${lot.kind})` }}
@@ -78,17 +79,17 @@ export function ClosingBoard({ lots, watching, onWatch, onOpen }: Props) {
               <span className={styles.kind}>
                 <Kind size={24} weight="fill" aria-hidden />
               </span>
-              <button type="button" className={styles.title} onClick={() => onOpen(lot.id)}>
+              <Link href={`/lots/${lot.item}`} className={styles.title}>
                 {lot.title}
                 <small>{lot.made}</small>
-              </button>
+              </Link>
               <span className={styles.bids}>
-                <GavelIcon size={18} aria-hidden /> {lot.bids.length}
+                <GavelIcon size={18} aria-hidden /> {lot.bids}
                 <span className="hidden"> bids</span>
               </span>
-              <PriceRoll cents={top(lot).cents} />
-              <Clock endsAt={lot.endsAt} />
-              <button type="button" className={`${button.button} ${button.round}`} aria-pressed={watched} aria-label={`Watch ${lot.title}`} onClick={() => onWatch(lot.id)}>
+              <PriceRoll cents={lot.cents} />
+              <Clock endsAt={lot.endsAt} closed={!lot.open} />
+              <button type="button" className={`${button.button} ${button.round}`} aria-pressed={watched} aria-label={`Watch ${lot.title}`} onClick={() => onWatch(lot.item)}>
                 <EyeIcon size={22} weight={watched ? "fill" : "regular"} aria-hidden />
               </button>
             </motion.li>
@@ -98,7 +99,7 @@ export function ClosingBoard({ lots, watching, onWatch, onOpen }: Props) {
 
       {pointed && (
         <motion.div className={`paper ${styles.peek}`} style={{ x: followX, y: followY, ["--paper" as string]: `var(--${pointed.kind})` }} aria-hidden="true">
-          <Image src={`/lots/${pointed.id}.webp`} alt="" width={240} height={180} />
+          <Image src={`/lots/${pointed.item}.webp`} alt="" width={240} height={180} />
         </motion.div>
       )}
     </div>

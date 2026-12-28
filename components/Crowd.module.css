@@ -48,3 +48,12 @@
   white-space: nowrap;
   pointer-events: none;
 }
+
+/* What this bidder just wrote in the chat. */
+.said {
+  overflow: hidden;
+  max-width: 260px;
+  background: #fff;
+  color: #000;
+  text-overflow: ellipsis;
+}

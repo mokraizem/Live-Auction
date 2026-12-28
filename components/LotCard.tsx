@@ -1,46 +1,44 @@
 "use client";
 
-import { EyeIcon, GavelIcon, HandPalmIcon, WrenchIcon } from "@phosphor-icons/react";
+import { ChatCircleDotsIcon, EyeIcon, GavelIcon, HandPalmIcon, WrenchIcon } from "@phosphor-icons/react";
 import { motion, useDragControls } from "motion/react";
+import Link from "next/link";
 import type { Ref } from "react";
+import type { LotSummary } from "../lib/messages.ts";
 import { formatCents } from "../lib/money.ts";
 import button from "./button.module.css";
 import { Clock, useSecondsLeft } from "./Clock.tsx";
 import { kinds } from "./kinds.ts";
 import styles from "./LotCard.module.css";
-import { ME, nextBid, top, type Lot } from "./lots.ts";
 import { PriceRoll } from "./PriceRoll.tsx";
 import { Status, type LotStatus } from "./Status.tsx";
 import { TurnOnHover } from "./TurnOnHover.tsx";
-
-export function statusOf(lot: Lot, left: number | undefined): LotStatus {
-  if (left === 0) return "sold";
-  if (top(lot).paddle === ME) return "leading";
-  if (lot.bids.some((b) => b.paddle === ME)) return "outbid";
-  return left !== undefined && left <= 60 ? "closing" : "open";
-}
 
 const zooms = { tall: 2.4, wide: 0.72 };
 
 type Props = {
   ref?: Ref<HTMLElement>; // AnimatePresence measures the card through it
-  lot: Lot;
+  lot: LotSummary;
+  place: "leading" | "outbid" | "offline" | undefined; // yours, if you bid on it
   shape?: "tall" | "wide" | undefined;
+  people: number; // in its room now
   watched: boolean;
+  waiting: boolean; // a bid is on its way
+  problem: string | undefined;
   onWatch: () => void;
   onBid: () => void;
   onDrag: (dragging: boolean, e: PointerEvent) => void;
 };
 
-export function LotCard({ ref, lot, shape, watched, onWatch, onBid, onDrag }: Props) {
+export function LotCard({ ref, lot, place, shape, people, watched, waiting, problem, onWatch, onBid, onDrag }: Props) {
   const drag = useDragControls();
-  const status = statusOf(lot, useSecondsLeft(lot.endsAt));
+  const left = useSecondsLeft(lot.endsAt);
+  const status: LotStatus = !lot.open ? (lot.leader ? "sold" : "unsold") : (place ?? (left !== undefined && left <= 60 ? "closing" : "open"));
   const { name, icon: Kind } = kinds[lot.kind];
 
   return (
     <motion.article
       ref={ref}
-      id={lot.id}
       layout="position"
       className={`${styles.card} ${shape ? styles[shape] : ""}`}
       initial={{ opacity: 0, scale: 0.96 }}
@@ -73,29 +71,46 @@ export function LotCard({ ref, lot, shape, watched, onWatch, onBid, onDrag }: Pr
           <Kind size={20} weight="fill" aria-hidden />
           {name}
         </span>
-        <TurnOnHover slug={lot.id} alt={lot.title} sizes="(min-width: 640px) 50vw, 100vw" zoom={shape ? zooms[shape] : 1} />
+        <TurnOnHover slug={lot.item} alt="" sizes="(min-width: 640px) 50vw, 100vw" zoom={shape ? zooms[shape] : 1} />
       </div>
 
       <div className={styles.text}>
-        <h3>{lot.title}</h3>
+        <h3>
+          <Link href={`/lots/${lot.item}`}>{lot.title}</Link>
+        </h3>
         <p className={styles.fact}>
           <WrenchIcon size={18} aria-hidden />
           {lot.condition}
         </p>
         <Status status={status} />
         <div className={styles.numbers}>
-          <PriceRoll cents={top(lot).cents} />
+          <PriceRoll cents={lot.cents} />
           <span className={styles.count}>
             <GavelIcon size={18} aria-hidden />
-            {lot.bids.length} bids
+            {lot.bids === 1 ? "1 bid" : `${lot.bids} bids`}
           </span>
-          <Clock endsAt={lot.endsAt} />
+          <Clock endsAt={lot.endsAt} closed={!lot.open} />
         </div>
+        {problem && (
+          <p className={styles.problem} role="alert">
+            {problem}
+          </p>
+        )}
         <div className={styles.actions}>
-          <button type="button" className={button.button} disabled={status === "leading" || status === "sold"} onClick={onBid} aria-label={`Bid ${formatCents(nextBid(lot))} on ${lot.title}`}>
+          <button
+            type="button"
+            className={button.button}
+            disabled={!lot.open || waiting || place === "leading" || place === "offline"}
+            onClick={onBid}
+            aria-label={`Bid ${formatCents(lot.nextCents)} on ${lot.title}`}
+          >
             <HandPalmIcon size={20} weight="fill" aria-hidden />
-            Bid {formatCents(nextBid(lot))}
+            Bid {formatCents(lot.nextCents)}
           </button>
+          <Link href={`/lots/${lot.item}#talk`} className={`${button.button} ${styles.people}`} aria-label={`${people} in the room for ${lot.title}. Open the chat`} title="Who is here, and the chat">
+            <ChatCircleDotsIcon size={22} weight="fill" aria-hidden />
+            {people}
+          </Link>
           <button type="button" className={`${button.button} ${button.round}`} aria-pressed={watched} aria-label={`Watch ${lot.title}`} title="Watch" onClick={onWatch}>
             <EyeIcon size={22} weight={watched ? "fill" : "regular"} aria-hidden />
           </button>

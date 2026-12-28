@@ -1,0 +1,219 @@
+.nav {
+  display: none;
+  gap: var(--s1);
+}
+
+.nav a {
+  position: relative;
+  display: grid;
+  align-items: center;
+  min-height: var(--hit);
+  padding: 0 var(--s4);
+  font: var(--headline);
+  text-decoration: none;
+}
+
+.nav a > :last-child {
+  position: relative;
+}
+
+.under {
+  position: absolute;
+  inset: 0;
+  border-radius: 22px;
+  background: var(--fill);
+}
+
+.live {
+  padding: 0 var(--s4);
+  font: var(--headline);
+  white-space: nowrap;
+}
+
+.enter {
+  display: flex;
+  width: fit-content;
+  align-items: center;
+  gap: var(--s1);
+  min-height: var(--hit);
+  font: var(--headline);
+  pointer-events: auto;
+}
+
+.enter:hover svg {
+  translate: 3px;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  margin-bottom: var(--s4);
+}
+
+.filters [aria-pressed="true"] {
+  background: var(--paper, var(--ink));
+  color: #000;
+}
+
+.filters :first-child[aria-pressed="true"] {
+  color: var(--page);
+}
+
+.lots {
+  display: grid;
+  gap: var(--s4);
+}
+
+.footer ul {
+  display: grid;
+  gap: var(--s4) var(--s5);
+  margin: var(--s4) 0 0;
+  padding: 0;
+  color: var(--ink-2);
+  font: var(--subhead);
+  list-style: none;
+}
+
+.footer a {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  color: var(--ink);
+  font: var(--headline);
+}
+
+.footer a:not(:hover) {
+  text-decoration: none;
+}
+
+.footer a:hover svg {
+  translate: 2px -2px;
+}
+
+.footer {
+  overflow-x: clip; /* the dot on the wire travels in a box as wide as the wire */
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s8) var(--s7);
+  padding-top: var(--s7);
+  border-top: 1px solid var(--separator);
+}
+
+.footer h2 {
+  font: var(--title-2);
+}
+
+.wire {
+  display: flex;
+  align-items: center;
+  gap: var(--s4);
+}
+
+.wire > svg {
+  flex: none;
+}
+
+.wire button {
+  position: relative;
+  flex: 1;
+  min-height: 72px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.wire button:disabled {
+  cursor: default;
+}
+
+.wire button::before {
+  position: absolute;
+  top: 35px;
+  right: 0;
+  left: 0;
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--ink) 50%, var(--ink) 50%);
+  content: "";
+}
+
+.wire[data-cut] button::before {
+  background: linear-gradient(90deg, var(--outbid) 42%, transparent 42% 58%, var(--outbid) 58%);
+}
+
+/* As wide as the wire, so moving it by its own width takes the dot to the other end. */
+.dot {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+
+.dot::before {
+  position: absolute;
+  top: 27px;
+  left: -9px;
+  width: 19px;
+  height: 19px;
+  border: 4px solid var(--page);
+  border-radius: 50%;
+  background: var(--leading);
+  content: "";
+}
+
+.wire[data-cut] .dot {
+  visibility: hidden;
+}
+
+.delay {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  color: var(--ink-2);
+  font: var(--subhead);
+  white-space: nowrap;
+  translate: -50%;
+}
+
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  margin-top: var(--s4);
+}
+
+.story {
+  min-height: 44px;
+}
+
+.last {
+  color: var(--ink-2);
+  font: var(--subhead);
+}
+
+@media (min-width: 640px) {
+  .lots,
+  .footer ul {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (min-width: 1024px) {
+  .nav {
+    display: flex;
+  }
+
+  .lots {
+    grid-template-columns: repeat(4, 1fr);
+    grid-auto-flow: dense;
+  }
+
+  .footer {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .last {
+    grid-column: 1 / -1;
+  }
+}

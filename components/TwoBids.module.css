@@ -1,0 +1,214 @@
+.panel {
+  padding: var(--s5) var(--s4);
+  border-radius: var(--r-panel);
+  background: var(--surface);
+}
+
+/* Both lanes and the time behind them share one track, so a position means the same everywhere. */
+.lanes {
+  --head: 0px;
+  position: relative;
+  display: grid;
+  padding-bottom: var(--s6);
+}
+
+.lane {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  pointer-events: none;
+}
+
+.lane button {
+  pointer-events: auto;
+}
+
+.who {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+}
+
+.who strong {
+  font: var(--headline);
+}
+
+.track {
+  position: relative;
+  height: 96px;
+  margin: 0 32px;
+}
+
+.track::before {
+  position: absolute;
+  top: 40px;
+  right: -32px;
+  left: -32px;
+  height: 2px;
+  background: var(--separator);
+  content: "";
+}
+
+.paddle {
+  position: absolute;
+  top: 8px;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin-left: -32px;
+  padding: 0;
+  border: 0;
+  border-radius: 32px;
+  background: var(--ink);
+  color: var(--page);
+  font: 800 19px/1 var(--display);
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+}
+
+.paddle:active {
+  cursor: grabbing;
+}
+
+.you {
+  background: var(--you);
+  color: var(--on-you);
+}
+
+.paddle[data-result="counts"] {
+  box-shadow: 0 0 0 4px var(--surface), 0 0 0 7px var(--leading);
+}
+
+.paddle[data-result="too-low"],
+.paddle[data-result="closed"] {
+  box-shadow: 0 0 0 4px var(--surface), 0 0 0 7px var(--outbid);
+}
+
+.paddle span {
+  position: absolute;
+  top: calc(100% + 9px);
+  color: var(--ink-2);
+  font: var(--footnote);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.time {
+  position: absolute;
+  inset: 0 32px 0 calc(var(--head) + 32px);
+}
+
+.late {
+  position: absolute;
+  top: 0;
+  right: -32px;
+  bottom: 0;
+  border-left: 2px solid var(--closing);
+  background: color-mix(in oklab, var(--closing), transparent 90%);
+  border-radius: 0 24px 24px 0;
+}
+
+.late span {
+  position: absolute;
+  bottom: var(--s1);
+  left: var(--s2);
+  color: var(--closing);
+  font: var(--subhead);
+  font-weight: 600;
+}
+
+.sweep {
+  position: absolute;
+  inset: 0 -2px 0 0;
+  overflow: clip;
+}
+
+/* As wide as the track, so moving it by its own width takes it from end to end. */
+.hand {
+  position: absolute;
+  inset: 0;
+  border-left: 2px solid var(--ink);
+  visibility: hidden;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  margin-top: var(--s4);
+}
+
+.answers {
+  display: grid;
+  gap: var(--s4) var(--s6);
+  margin: var(--s5) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.answers li {
+  display: flex;
+  gap: var(--s3);
+  transition: opacity 0.15s;
+}
+
+.answers svg {
+  flex: none;
+  color: var(--outbid);
+}
+
+.answers [data-result="counts"] svg {
+  color: var(--leading);
+}
+
+.answers h3 {
+  font: var(--title-3);
+}
+
+.answers p {
+  max-width: 52ch;
+  margin-top: var(--s1);
+  color: var(--ink-2);
+}
+
+.answers .pending {
+  opacity: 0;
+}
+
+.end {
+  margin-top: var(--s5);
+  padding-top: var(--s4);
+  border-top: 1px solid var(--separator);
+  font: var(--headline);
+}
+
+@media (min-width: 640px) {
+  .panel {
+    padding: var(--s6);
+  }
+
+  .lanes {
+    --head: 190px;
+  }
+
+  .lane {
+    grid-template-columns: 190px minmax(0, 1fr);
+  }
+
+  .who {
+    justify-content: flex-start;
+  }
+
+  .who strong {
+    min-width: 76px;
+  }
+
+  .answers {
+    grid-template-columns: 1fr 1fr;
+  }
+}

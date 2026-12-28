@@ -17,11 +17,23 @@
 }
 
 .name {
+  margin-right: auto;
   text-decoration: none;
   display: flex;
   align-items: center;
   gap: var(--s2);
   font: 700 17px/22px var(--display);
+}
+
+.me {
+  display: grid;
+  place-items: center;
+  width: var(--hit);
+  height: var(--hit);
+  border-radius: 22px;
+  background: var(--you);
+  color: var(--on-you);
+  font: 800 17px/1 var(--display);
 }
 
 .main {
@@ -36,6 +48,10 @@
 
 .main h2 {
   font: var(--title-1);
+}
+
+.main section {
+  scroll-margin-top: 96px;
 }
 
 .main section > p {
@@ -79,6 +95,17 @@
   margin-top: var(--s2);
 }
 
+.people {
+  min-height: var(--hit);
+  color: inherit;
+  pointer-events: auto;
+  display: flex;
+  width: fit-content;
+  align-items: center;
+  gap: var(--s2);
+  font-weight: 600;
+}
+
 .note svg {
   vertical-align: -4px;
 }
@@ -93,7 +120,7 @@
 }
 
 .note {
-  max-width: 230px;
+  max-width: 220px;
   min-height: 66px;
 }
 
@@ -127,10 +154,12 @@
   }
 
   .block:has([aria-pressed="true"]) .title > :not(.note) {
+    visibility: hidden;
     opacity: 0;
   }
 
   .block:has([aria-pressed="true"]) .note {
+    max-width: 230px;
     padding: var(--s3) var(--s4);
     border-radius: 16px;
     background: #fff;

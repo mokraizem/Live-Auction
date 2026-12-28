@@ -3,13 +3,14 @@ import type { AddressInfo } from "node:net";
 import type { Sql } from "postgres";
 import { Server, type Socket } from "socket.io";
 import { z } from "zod";
-import type { Bidder, ClientEvents, Reply, ServerEvents } from "../lib/messages.ts";
-import { closeDue, openDue, placeBid, readBoard, readLot } from "./auction.ts";
+import { REACTIONS, type Bidder, type ClientEvents, type Reply, type ServerEvents } from "../lib/messages.ts";
+import { closeDue, lotsOf, openDue, placeBid, readBoard, readLot, readSold } from "./auction.ts";
+import { forgetOld, react, readChat, say } from "./chat.ts";
 import { cookieFor, createGuest, deleteExpired, deleteGuest, findGuest, livingGuests, renewGuest, secretFrom, takenPaddles, takePaddle, type Guest } from "./guests.ts";
 import { Limit } from "./limit.ts";
 
 const SOCKETS_PER_GUEST = 5;
-const PADDLES_SHOWN = 12;
+const PADDLES_SHOWN = 60;
 
 type Data = { guest: string; me: Bidder | null };
 type Io = Server<ClientEvents, ServerEvents, Record<string, never>, Data>;
@@ -27,6 +28,16 @@ const shapes = {
   }),
   "lot:join": z.strictObject({ item: slug }),
   "lot:leave": z.strictObject({ item: slug }),
+  "chat:join": z.strictObject({ item: slug }),
+  "chat:leave": z.strictObject({ item: slug }),
+  "chat:send": z.strictObject({
+    id: z.uuid(),
+    item: slug,
+    // No control characters, and none of the invisible ones that turn text around or pile up over other lines.
+    text: z.string().max(1000).transform((s) => s.normalize("NFC").replace(/\s+/g, " ").trim()).pipe(z.string().min(1).max(280).regex(/^(?!.*\p{M}{4})[^\p{Cc}\p{Cs}\p{Co}\p{Cn}\u061C\u200E\u200F\u202A-\u202E\u2060-\u2069\uFEFF]*$/u)),
+    reply: z.uuid().nullable(),
+  }),
+  "chat:react": z.strictObject({ id: z.uuid(), reaction: z.enum(REACTIONS), on: z.boolean() }),
   "bid:place": z.strictObject({ id: z.uuid(), lot: z.int().min(1).max(2 ** 31 - 1), cents: z.int().min(1).max(100_000_000) }),
 };
 type Shapes = typeof shapes;
@@ -35,6 +46,7 @@ type Event = keyof Shapes;
 const isEvent = (event: unknown): event is Event => typeof event === "string" && Object.hasOwn(shapes, event);
 const BOARD = "board";
 const itemRoom = (item: string) => `item:${item}`;
+const chatRoom = (item: string) => `chat:${item}`;
 const guestRoom = (guest: string) => `guest:${guest}`;
 
 /** Browsers let any site call this server and attach nothing we can trust but Origin, so only our own pages pass. */
@@ -51,6 +63,8 @@ export async function startServer(sql: Sql, port: number) {
     connections: new Limit(1, 30), // sockets opened per address
     messages: new Limit(20, 40), // per guest
     bids: new Limit(5, 5), // per guest
+    chat: new Limit(0.5, 5), // messages written, per guest
+    reactions: new Limit(2, 10), // per guest
   };
   const guestOf = new WeakMap<IncomingMessage, Guest>();
 
@@ -81,14 +95,14 @@ export async function startServer(sql: Sql, port: number) {
   }
 
   /** For the web server, which draws the first view of a page. Caddy does not pass these on to visitors. */
-  async function read(res: ServerResponse, item: string | undefined) {
-    const body = item ? await readLot(sql, item) : await readBoard(sql);
+  async function read(res: ServerResponse, page: string, item: string | undefined) {
+    const body = page === "sold" ? await readSold(sql) : item ? await readLot(sql, item) : await readBoard(sql);
     res.writeHead(body ? 200 : 404, { "Content-Type": "application/json" }).end(JSON.stringify(body ?? null));
   }
 
   const http = createServer((req, res) => {
     const [, page, item] = req.url!.split("/");
-    const answer = page === "session" ? session(req, res) : page === "healthz" ? health(res) : page === "lots" ? read(res, item) : res.writeHead(404).end();
+    const answer = page === "session" ? session(req, res) : page === "healthz" ? health(res) : page === "lots" || page === "sold" ? read(res, page, item) : res.writeHead(404).end();
     Promise.resolve(answer).catch((error) => {
       console.error(req.url, error);
       if (!res.headersSent) res.writeHead(503);
@@ -119,15 +133,21 @@ export async function startServer(sql: Sql, port: number) {
 
   const stillHere = async (guest: string) => (await livingGuests(sql, [guest])).has(guest);
 
-  /** Tells a room who is in it. Someone with two windows open counts once. */
-  function tellPeople(item: string) {
+  /** Everyone in an item's room. Someone with two windows open counts once. */
+  function peopleIn(item: string) {
     const people = new Map<string, Bidder | null>();
     for (const id of io.sockets.adapter.rooms.get(itemRoom(item)) ?? []) {
       const socket = io.sockets.sockets.get(id);
       if (socket) people.set(socket.data.guest, socket.data.me);
     }
+    return people;
+  }
+
+  function tellPeople(item: string) {
+    const people = peopleIn(item);
     const bidders = [...people.values()].filter((me) => me !== null).slice(0, PADDLES_SHOWN);
     io.to(itemRoom(item)).emit("room:people", { item, count: people.size, bidders });
+    io.to(BOARD).emit("board:people", { item, count: people.size });
   }
 
   async function tellBoard(item: string) {
@@ -158,7 +178,8 @@ export async function startServer(sql: Sql, port: number) {
     "board:join": async (socket) => {
       if (!(await stillHere(socket.data.guest))) return { ok: false, reason: "signed-out" };
       await socket.join(BOARD);
-      return { ok: true, lots: await readBoard(sql) };
+      const [lots, mine, sold] = await Promise.all([readBoard(sql), lotsOf(sql, socket.data.guest), readSold(sql)]);
+      return { ok: true, lots, mine, sold, people: Object.fromEntries(lots.map(({ item }) => [item, peopleIn(item).size])) };
     },
 
     "lot:join": async (socket, { item }) => {
@@ -175,6 +196,36 @@ export async function startServer(sql: Sql, port: number) {
         await socket.leave(itemRoom(item));
         tellPeople(item);
       }
+      return { ok: true };
+    },
+
+    "chat:join": async (socket, { item }) => {
+      if (!(await stillHere(socket.data.guest))) return { ok: false, reason: "signed-out" };
+      if (!(await readLot(sql, item))) return { ok: false, reason: "not-found" };
+      await socket.join(chatRoom(item));
+      return { ok: true, messages: await readChat(sql, item) };
+    },
+
+    "chat:leave": async (socket, { item }) => {
+      await socket.leave(chatRoom(item));
+      return { ok: true };
+    },
+
+    "chat:send": async (socket, message) => {
+      if (!socket.rooms.has(chatRoom(message.item))) return { ok: false, reason: "not-found" };
+      if (!limits.chat.allows(socket.data.guest)) return { ok: false, reason: "slow-down" };
+      const result = await say(sql, socket.data.guest, message);
+      if ("refused" in result) return { ok: false, reason: result.refused };
+      if ("said" in result) io.to(chatRoom(message.item)).emit("chat:message", { item: message.item, message: result.said });
+      return { ok: true };
+    },
+
+    "chat:react": async (socket, message) => {
+      if (!limits.reactions.allows(socket.data.guest)) return { ok: false, reason: "slow-down" };
+      const items = [...socket.rooms].filter((room) => room.startsWith("chat:")).map((room) => room.slice(5));
+      const result = await react(sql, socket.data.guest, message, items);
+      if ("refused" in result) return { ok: false, reason: result.refused };
+      io.to(chatRoom(result.item)).emit("chat:reactions", { item: result.item, id: message.id, reactions: result.reactions });
       return { ok: true };
     },
 
@@ -228,6 +279,7 @@ export async function startServer(sql: Sql, port: number) {
     for (const closed of await closeDue(sql)) {
       io.to(itemRoom(closed.item)).emit("lot:closed", closed);
       await tellBoard(closed.item);
+      if (closed.winner) io.to(BOARD).emit("board:sold", (await readSold(sql, closed.lot))[0]!);
     }
     for (const item of await openDue(sql)) {
       io.to(itemRoom(item)).emit("lot:opened", (await readLot(sql, item))!);
@@ -238,6 +290,7 @@ export async function startServer(sql: Sql, port: number) {
   async function everyMinute() {
     Object.values(limits).forEach((limit) => limit.prune());
     await deleteExpired(sql);
+    await forgetOld(sql);
     const sockets = [...io.sockets.sockets.values()];
     const living = await livingGuests(sql, sockets.map((s) => s.data.guest));
     sockets.filter((s) => !living.has(s.data.guest)).forEach((s) => s.disconnect(true));

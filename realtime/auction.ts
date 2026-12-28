@@ -1,7 +1,8 @@
 import type { Sql, TransactionSql } from "postgres";
-import type { Bid, Bidder, LotState, LotSummary, Refusal } from "../lib/messages.ts";
+import type { Bid, Bidder, LotState, LotSummary, Refusal, Sale } from "../lib/messages.ts";
 
 const LATE = 15; // a bid with less than this many seconds left moves the close to this many seconds from now
+const SOLD_SHOWN = 6;
 const PAUSE = 20; // seconds between a sale and the next sale of the same item
 
 export type Accepted = { item: string; version: number; endsAt: number; nextCents: number; bid: Bid; outbid: string | null };
@@ -86,14 +87,17 @@ export async function openDue(sql: Sql): Promise<string[]> {
   }) as Promise<string[]>;
 }
 
+const lastBids = (sql: Sql | TransactionSql) => sql`
+  coalesce((select json_agg(b) from (
+    select name, paddle, cents, (extract(epoch from at) * 1000)::bigint as at
+    from bids where lot = lots.id order by cents desc limit 100) b), '[]')`;
+
 /** The latest sale of an item, as the room sees it. No guest ids: they stay on the server. */
 export async function readLot(sql: Sql | TransactionSql, item: string): Promise<LotState | undefined> {
   // One statement, so the price and the bids are from the same moment.
   const [row] = await sql`
     select lots.*, title, kind, made, condition, start_cents, step_cents,
-      coalesce((select json_agg(b) from (
-        select name, paddle, cents, (extract(epoch from at) * 1000)::bigint as at
-        from bids where lot = lots.id order by cents desc limit 100) b), '[]') as bids
+      ${lastBids(sql)} as bids
     from lots join items on slug = item where item = ${item} order by id desc limit 1`;
   if (!row) return undefined;
   return {
@@ -116,17 +120,48 @@ export async function readLot(sql: Sql | TransactionSql, item: string): Promise<
 /** The latest sale of every item, or of one, without its bids. */
 export async function readBoard(sql: Sql, item?: string): Promise<LotSummary[]> {
   const rows = await sql`
-    select distinct on (item) lots.*, title, kind, start_cents, (select count(*)::int from bids where lot = lots.id) as bids
+    select distinct on (item) lots.*, title, kind, made, condition, start_cents, step_cents,
+      (select count(*)::int from bids where lot = lots.id) as bids,
+      (select paddle from bids where lot = lots.id and cents = price_cents) as leader
     from lots join items on slug = item ${item ? sql`where item = ${item}` : sql``} order by item, id desc`;
   return rows.map((row) => ({
     lot: row.id,
     item: row.item,
     title: row.title,
     kind: row.kind,
+    made: row.made,
+    condition: row.condition,
     open: row.open,
     endsAt: row.ends_at.getTime(),
     cents: row.price_cents ?? row.start_cents,
+    nextCents: row.price_cents === null ? row.start_cents : row.price_cents + row.step_cents,
+    leader: row.leader,
     bids: row.bids,
     version: row.version,
   }));
+}
+
+/** The last few lots that found a buyer, newest first, or one of them. */
+export async function readSold(sql: Sql, lot?: number): Promise<Sale[]> {
+  const rows = await sql`
+    select lots.*, title, kind, start_cents, step_cents, ${lastBids(sql)} as bids
+    from lots join items on slug = item
+    where not open and price_cents is not null ${lot ? sql`and id = ${lot}` : sql``}
+    order by ends_at desc limit ${SOLD_SHOWN}`;
+  return rows.map((row) => ({
+    lot: row.id,
+    item: row.item,
+    title: row.title,
+    kind: row.kind,
+    endedAt: row.ends_at.getTime(),
+    startCents: row.start_cents,
+    stepCents: row.step_cents,
+    bids: row.bids,
+  }));
+}
+
+/** The open lots this guest has bid on. */
+export async function lotsOf(sql: Sql, guest: string): Promise<number[]> {
+  const rows = await sql`select distinct lot from bids join lots on lots.id = lot where guest = ${guest} and open`;
+  return rows.map((row) => row.lot);
 }

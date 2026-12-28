@@ -6,14 +6,12 @@ import type { LotSummary } from "../lib/messages.ts";
 import { Clock } from "./Clock.tsx";
 import styles from "./LotTiles.module.css";
 import { PriceRoll } from "./PriceRoll.tsx";
-import { useSaleroom } from "./Saleroom.tsx";
 import { useBoard } from "./useLot.ts";
 
 /** Links to the other lots, the one closing soonest first. */
 export function LotTiles({ first, except, most = 7 }: { first: LotSummary[]; except?: string; most?: number }) {
-  const { offset } = useSaleroom();
   const lots = useBoard(first)
-    .filter((lot) => lot.item !== except)
+    .lots.filter((lot) => lot.item !== except)
     .sort((a, b) => Number(b.open) - Number(a.open) || a.endsAt - b.endsAt)
     .slice(0, most);
 
@@ -29,7 +27,7 @@ export function LotTiles({ first, except, most = 7 }: { first: LotSummary[]; exc
             <span className={styles.cents}>
               <PriceRoll cents={lot.cents} />
             </span>
-            <Clock endsAt={lot.endsAt - offset} closed={!lot.open} />
+            <Clock endsAt={lot.endsAt} closed={!lot.open} />
           </Link>
         </li>
       ))}

@@ -46,12 +46,20 @@
 
 .title {
   min-height: var(--hit);
-  padding: 0;
-  border: 0;
-  background: none;
   font: var(--headline);
-  text-align: left;
-  cursor: pointer;
+  text-decoration: none;
+}
+
+/* The whole row goes to the lot. */
+.title::before {
+  position: absolute;
+  inset: 0;
+  border-radius: 36px;
+  content: "";
+}
+
+.board li > :last-child {
+  position: relative;
 }
 
 .title small {
