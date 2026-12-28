@@ -1,0 +1,127 @@
+.panel {
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  margin-top: var(--pad);
+  padding: var(--pad);
+  border-radius: calc(var(--r-panel) - var(--pad));
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 32px;
+  padding: 0 var(--s1);
+}
+
+.price {
+  padding: 0 var(--s1);
+  font-size: 64px;
+  line-height: 68px;
+}
+
+.raises {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin-top: var(--s2);
+}
+
+.raises > * {
+  min-width: 0;
+  min-height: var(--hit);
+  padding: 0;
+  border-radius: 22px;
+  font: 600 15px/20px var(--font);
+  text-align: center;
+}
+
+.raises input {
+  border: 1px solid var(--ink-2);
+  background: var(--surface);
+}
+
+.raises input::placeholder {
+  color: var(--ink-2);
+}
+
+.least {
+  min-height: 12px;
+  color: var(--outbid);
+  font: var(--subhead);
+}
+
+.least:not(:empty) {
+  padding: var(--s1);
+}
+
+.sold {
+  display: grid;
+  flex: 1;
+  align-content: center;
+  justify-items: center;
+  gap: var(--s3);
+  min-height: 333px;
+  text-align: center;
+}
+
+.panel .sold h2 {
+  font: var(--title-2);
+}
+
+.bids {
+  margin: var(--s2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bids li {
+  display: grid;
+  grid-template-columns: 44px 1fr auto;
+  align-items: center;
+  gap: var(--s3);
+  min-height: 36px;
+  padding: 0 6px;
+  border-radius: 12px;
+  font: var(--subhead);
+}
+
+.bids li[data-on] {
+  background: var(--fill);
+}
+
+.bids span {
+  font: 600 15px/20px var(--display);
+  font-variant-numeric: tabular-nums;
+}
+
+.bids span:first-child {
+  padding: 2px 0;
+  border-radius: 12px;
+  background: var(--fill);
+  text-align: center;
+}
+
+.bids li[data-on] span:first-child {
+  background: var(--surface);
+}
+
+.bids .you:first-child {
+  background: var(--you);
+  color: var(--on-you);
+}
+
+@media (min-width: 1024px) {
+  .panel {
+    margin: 0;
+  }
+}
+
+.price small {
+  margin-left: var(--s2);
+  color: var(--ink-2);
+  font: var(--subhead);
+}

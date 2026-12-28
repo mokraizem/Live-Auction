@@ -1,14 +1,25 @@
-import Link from "next/link";
 import { Connection } from "../components/Connection.tsx";
+import { Header } from "../components/Header.tsx";
+import { LotTiles } from "../components/LotTiles.tsx";
+import page from "../components/page.module.css";
+import { readLots } from "../lib/lots.ts";
 
-export default function Home() {
+export const dynamic = "force-dynamic";
+
+// shortcut: a plain list to get into the lots, replaced by the seven sections in step 5
+export default async function Home() {
   return (
-    <main style={{ display: "grid", justifyItems: "start", gap: "var(--s4)", padding: "var(--s7) var(--margin)" }}>
-      <h1 style={{ font: "var(--large-title)" }}>Live Auction</h1>
-      <p>
-        The lots are not shown here yet. See the <Link href="/design">design page</Link>.
-      </p>
-      <Connection />
-    </main>
+    <>
+      <Header>
+        <Connection />
+      </Header>
+      <main className={page.main}>
+        <section>
+          <h2>On sale now</h2>
+          <p>Click one to go in and bid.</p>
+          <LotTiles first={await readLots()} />
+        </section>
+      </main>
+    </>
   );
 }

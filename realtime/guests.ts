@@ -21,17 +21,25 @@ export async function createGuest(sql: Sql) {
   return secret;
 }
 
-/** The guest id behind a secret, or undefined if there is no live session. */
-export async function findGuest(sql: Sql, secret: string): Promise<string | undefined> {
+export type Guest = { id: string; me: Bidder | null };
+
+const toBidder = (row: { name?: string; paddle?: number } | undefined) => (row?.name ? { name: row.name, paddle: row.paddle! } : null);
+
+/** The guest behind a secret, or undefined if there is no live session. */
+export async function findGuest(sql: Sql, secret: string): Promise<Guest | undefined> {
   if (!secret) return undefined;
-  const [guest] = await sql`select id from guests where secret_hash = ${hash(secret)} and expires_at > now()`;
-  return guest?.id;
+  const [guest] = await sql`select id, name, paddle from guests where secret_hash = ${hash(secret)} and expires_at > now()`;
+  return guest && { id: guest.id, me: toBidder(guest) };
 }
 
-/** Restarts the seven days, and says who this is. */
-export async function renewGuest(sql: Sql, id: string): Promise<Bidder | null> {
-  const [guest] = await sql`update guests set expires_at = now() + ${DAYS} * interval '1 day' where id = ${id} returning name, paddle`;
-  return guest?.name ? { name: guest.name, paddle: guest.paddle } : null;
+/** Starts the seven days again. */
+export async function renewGuest(sql: Sql, id: string) {
+  await sql`update guests set expires_at = now() + ${DAYS} * interval '1 day' where id = ${id}`;
+}
+
+export async function takenPaddles(sql: Sql) {
+  const rows = await sql`select paddle from guests where paddle is not null order by paddle`;
+  return rows.map((row) => row.paddle as number);
 }
 
 export async function livingGuests(sql: Sql, ids: string[]) {

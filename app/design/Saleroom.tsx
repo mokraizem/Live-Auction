@@ -4,23 +4,28 @@ import { ArrowClockwiseIcon, FireIcon, HandGrabbingIcon, SquaresFourIcon } from 
 import { AnimatePresence, MotionConfig } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import button from "../../components/button.module.css";
+import { BidPanel } from "../../components/BidPanel.tsx";
 import { ClosingBoard } from "../../components/ClosingBoard.tsx";
 import { useSecondsLeft } from "../../components/Clock.tsx";
 import { Crowd } from "../../components/Crowd.tsx";
 import { kinds, type Kind } from "../../components/kinds.ts";
-import { LotCard } from "../../components/LotCard.tsx";
+import { LotCard, statusOf } from "../../components/LotCard.tsx";
 import { ME, nextBid, top, withBid, type Bid } from "../../components/lots.ts";
+import { objects } from "../../components/objects.ts";
 import { ObjectViewer } from "../../components/ObjectViewer.tsx";
+import page from "../../components/page.module.css";
 import { WatchTray } from "../../components/WatchTray.tsx";
-import { BidPanel } from "./BidPanel.tsx";
-import { bidders, home, limits, lots as start, parts, runs } from "./data.ts";
+import { bidders, limits, lots as start, runs } from "./data.ts";
 import styles from "./design.module.css";
 
 const REPLY = 2200; // how long a demo bidder thinks, in ms
 const shapes: Record<string, "tall" | "wide"> = { lantern: "tall", car: "wide" };
 
+const nameOf = (paddle: number) => `${bidders.find((b) => b.paddle === paddle)?.name}, demo`;
+
 export function Saleroom() {
   const [lots, setLots] = useState(start);
+  const { parts } = objects.camera!;
   const [part, setPart] = useState<number>();
   const [bidder, setBidder] = useState<number>();
   const [filter, setFilter] = useState<Kind>();
@@ -30,7 +35,8 @@ export function Saleroom() {
   const tray = useRef<HTMLElement>(null);
 
   const camera = lots[0]!;
-  const closed = useSecondsLeft(camera.endsAt) === 0;
+  const left = useSecondsLeft(camera.endsAt);
+  const closed = left === 0;
 
   const openRoom = () => setLots(start.map((lot) => ({ ...lot, endsAt: Date.now() + runs[lot.id]! * 1000 })));
   useEffect(openRoom, []);
@@ -82,12 +88,12 @@ export function Saleroom() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <section id="camera" className={`paper ${styles.stage}`} style={{ ["--paper" as string]: "var(--camera)" }} aria-labelledby="block">
-        <div className={styles.block}>
-          <div className={styles.title}>
+      <section id="camera" className={`paper ${page.stage}`} style={{ ["--paper" as string]: "var(--camera)" }} aria-labelledby="block">
+        <div className={page.block}>
+          <div className={page.title}>
             <h1 id="block">{camera.title}</h1>
             <p>{camera.made}</p>
-            <p className={styles.note} aria-live="polite">
+            <p className={page.note} aria-live="polite">
               {part === undefined ? (
                 <>
                   <HandGrabbingIcon size={20} weight="fill" aria-hidden /> Drag to turn it, double-click to look closer
@@ -99,10 +105,28 @@ export function Saleroom() {
               )}
             </p>
           </div>
-          <ObjectViewer model="/models/camera.glb" still="/lots/camera.webp" alt={camera.title} home={home} parts={parts} active={part} onActive={setPart} />
-          <Crowd bidders={bidders} leader={top(camera).paddle} highlighted={bidder} onHighlight={setBidder} onBid={(paddle) => bid(camera.id, { paddle, cents: nextBid(camera) })} />
+          <ObjectViewer item="camera" alt={camera.title} active={part} onActive={setPart} />
+          <Crowd bidders={bidders.map((b) => ({ ...b, name: `${b.name}, demo` }))} leader={top(camera).paddle} highlighted={bidder} onHighlight={setBidder} onPick={(paddle) => bid(camera.id, { paddle, cents: nextBid(camera) })} />
         </div>
-        <BidPanel lot={camera} highlighted={bidder} onHighlight={setBidder} onBid={(cents) => bid(camera.id, { paddle: ME, cents })} onRestart={openRoom} />
+        <BidPanel
+          lot={{
+            cents: top(camera).cents,
+            nextCents: nextBid(camera),
+            stepCents: camera.stepCents,
+            bids: camera.bids.map((b) => ({ ...b, name: nameOf(b.paddle) })).reverse(),
+          }}
+          status={statusOf(camera, left)}
+          endsAt={camera.endsAt}
+          me={ME}
+          highlighted={bidder}
+          onHighlight={setBidder}
+          onBid={(cents) => bid(camera.id, { paddle: ME, cents })}
+        >
+          <button type="button" className={button.button} onClick={openRoom}>
+            <ArrowClockwiseIcon size={20} weight="bold" aria-hidden />
+            Start the sale again
+          </button>
+        </BidPanel>
       </section>
 
       <div className={styles.controls}>

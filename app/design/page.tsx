@@ -1,7 +1,8 @@
 import { ArrowUpRightIcon } from "@phosphor-icons/react/dist/ssr";
 import type { Metadata } from "next";
-import Image from "next/image";
-import mark from "../icon.svg";
+import { Header } from "../../components/Header.tsx";
+import { objects } from "../../components/objects.ts";
+import page from "../../components/page.module.css";
 import { Saleroom } from "./Saleroom.tsx";
 import { Appearance, Colors, Corners } from "./tools.tsx";
 import styles from "./design.module.css";
@@ -19,29 +20,14 @@ const type = [
   ["--footnote", "Footnote, 13 on 18", "Play money. Nothing here is for sale."],
 ] as const;
 
-const source = "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/";
-const credits = [
-  ["Antique Camera", "Maximillan Kamps, UX3D", "AntiqueCamera", "CC0"],
-  ["Boom Box", "Microsoft", "BoomBox", "CC0"],
-  ["Toy Car", "Guido Odendahl and Eric Chadwick", "ToyCar", "CC0"],
-  ["Flight Helmet", "Gary Hsu", "FlightHelmet", "CC0"],
-  ["Lantern", "Microsoft and Frank Galligan", "Lantern", "CC0"],
-  ["Lights Punctual Lamp", "DGG", "LightsPunctualLamp", "CC BY 4.0, rendered as pictures"],
-  ["Stained Glass Lamp", "Wayfair and Eric Chadwick", "StainedGlassLamp", "CC BY 4.0, rendered as pictures"],
-] as const;
-
 export default function Design() {
   return (
     <>
-      <header className={styles.header}>
-        <span className={styles.name}>
-          <Image src={mark} alt="" width={28} height={28} unoptimized />
-          Live Auction
-        </span>
+      <Header>
         <Appearance />
-      </header>
+      </Header>
 
-      <main className={styles.main}>
+      <main className={page.main}>
         <Saleroom />
 
         <section>
@@ -72,13 +58,13 @@ export default function Design() {
         <footer className={styles.credits}>
           <h2>Who made the objects</h2>
           <ul>
-            {credits.map(([name, by, path, licence]) => (
-              <li key={path}>
-                <a href={source + path}>
-                  {name}
+            {Object.values(objects).map(({ credit }) => (
+              <li key={credit.url}>
+                <a href={credit.url}>
+                  {credit.name}
                   <ArrowUpRightIcon size={16} weight="bold" aria-hidden />
                 </a>
-                {by}. {licence}
+                {credit.by}. {credit.licence}
               </li>
             ))}
           </ul>

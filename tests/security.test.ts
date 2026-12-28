@@ -176,9 +176,39 @@ test("rule 9: ending a session closes all its sockets at once and its cookie sto
   await expect(room.socket({ cookie: one.cookie })).rejects.toThrow();
 });
 
+test("rule 7: the board and the list of taken paddles accept no extras", async () => {
+  const client = await room.socket({ cookie: await room.cookie() });
+  for (const event of ["board:join", "paddle:taken"]) {
+    expect(await ask(client, event, { all: true })).toEqual({ ok: false, reason: "invalid" });
+  }
+});
+
 test("nothing the room receives contains a guest id or a secret", async () => {
   const client = await room.guest(81);
-  const state = await client.emitWithAck("lot:join", { item: "car" });
+  const other = await room.guest(82);
+  const heard: unknown[] = [];
+  client.onAny((...news) => heard.push(news));
+  heard.push(await client.emitWithAck("board:join", {}), await client.emitWithAck("paddle:taken", {}), await client.emitWithAck("lot:join", { item: "car" }));
+  await other.emitWithAck("lot:join", { item: "car" });
+  const lot = await room.lot("car");
+  await bid(other, lot.id, (lot.price_cents ?? lot.start_cents) + lot.step_cents);
+  await vi.waitFor(() => {
+    for (const event of ["room:people", "bid:accepted", "board:lot"]) expect(JSON.stringify(heard)).toContain(event);
+  });
   const ids = await room.sql`select id::text from guests`;
-  expect(ids.some(({ id }) => JSON.stringify(state).includes(id))).toBe(false);
+  expect(ids.filter(({ id }) => JSON.stringify(heard).includes(id))).toEqual([]);
+});
+
+test("the room counts a guest with two windows once, and notices who leaves", async () => {
+  const watcher = await room.guest(91);
+  const one = await room.guest(92);
+  const two = await room.socket({ cookie: one.cookie });
+  let people: { count: number; bidders: { paddle: number }[] } | undefined;
+  watcher.on("room:people", (now) => (people = now));
+  for (const client of [watcher, one, two]) await client.emitWithAck("lot:join", { item: "glass-lamp" });
+  await vi.waitFor(() => expect(people?.bidders.map((b) => b.paddle)).toEqual([91, 92]));
+  expect(people!.count).toBe(2);
+  one.disconnect();
+  two.disconnect();
+  await vi.waitFor(() => expect(people!.count).toBe(1));
 });

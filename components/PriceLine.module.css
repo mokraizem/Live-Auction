@@ -1,0 +1,108 @@
+.line {
+  position: relative;
+}
+
+.line svg {
+  display: block;
+  border-radius: 12px;
+  touch-action: pan-y;
+  cursor: crosshair;
+}
+
+.line text {
+  fill: var(--ink-2);
+  font: var(--footnote);
+  font-variant-numeric: tabular-nums;
+}
+
+.line .now {
+  fill: var(--ink);
+  font: 700 20px/1 var(--display);
+}
+
+.grid {
+  stroke: var(--separator);
+}
+
+.path {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+
+.mine,
+.theirs,
+.end {
+  stroke: var(--page);
+  stroke-width: 2;
+}
+
+.mine {
+  fill: var(--you);
+}
+
+.theirs,
+.end {
+  fill: var(--ink);
+}
+
+.cursor {
+  stroke: var(--ink-2);
+  stroke-dasharray: 3 4;
+  pointer-events: none;
+}
+
+.tip {
+  position: absolute;
+  top: -14px;
+  padding: 6px 12px;
+  border-radius: 16px;
+  background: var(--ink);
+  color: var(--page);
+  font: var(--subhead);
+  white-space: nowrap;
+  pointer-events: none;
+  translate: -50%;
+}
+
+.below {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--s4);
+  margin-top: var(--s3);
+}
+
+.below details[open] {
+  flex-basis: 100%;
+}
+
+.below td {
+  white-space: nowrap;
+}
+
+.below summary {
+  min-height: var(--hit);
+  padding: 11px var(--s1);
+  font: var(--headline);
+  cursor: pointer;
+}
+
+.below table {
+  border-spacing: var(--s3) var(--s1);
+  margin-left: calc(-1 * var(--s3));
+  font: var(--subhead);
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+}
+
+.empty {
+  display: grid;
+  place-items: center;
+  height: 200px;
+  padding: var(--s5);
+  border-radius: var(--r-card);
+  background: var(--fill);
+  text-align: center;
+}

@@ -1,0 +1,146 @@
+.header {
+  position: sticky;
+  top: var(--s3);
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s4);
+  width: calc(100% - 2 * var(--margin));
+  max-width: 1240px;
+  margin: var(--s3) auto 0;
+  padding: 6px 6px 6px 14px;
+  border-radius: 28px;
+  background: var(--glass-fill);
+  box-shadow: var(--glass-edge);
+  backdrop-filter: var(--glass-blur);
+}
+
+.name {
+  text-decoration: none;
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  font: 700 17px/22px var(--display);
+}
+
+.main {
+  grid-template-columns: minmax(0, 1fr);
+  display: grid;
+  gap: var(--s9);
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: var(--s4) var(--margin) 160px;
+  box-sizing: content-box;
+}
+
+.main h2 {
+  font: var(--title-1);
+}
+
+.main section > p {
+  max-width: 60ch;
+  margin-top: var(--s1);
+  color: var(--ink-2);
+}
+
+.main section > p + * {
+  margin-top: var(--s5);
+}
+
+/* The stage: a sheet of colored paper with the lot on it, the room in front, and the bid panel set into it. */
+.main .stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow: clip; /* `hidden` could still be scrolled by focus */
+  padding: var(--pad);
+  border-radius: var(--r-panel);
+}
+
+.block {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin-bottom: calc(-1 * var(--pad));
+}
+
+.title {
+  padding: var(--s3) var(--s3) 0;
+}
+
+.title h1 {
+  max-width: 12em;
+  font: 800 clamp(30px, 8vw, 40px) / 1.05 var(--display);
+  text-wrap: balance;
+}
+
+.title p {
+  margin-top: var(--s2);
+}
+
+.note svg {
+  vertical-align: -4px;
+}
+
+.note strong {
+  display: block;
+  font: var(--title-3);
+}
+
+.title .note {
+  margin-top: var(--s4);
+}
+
+.note {
+  max-width: 230px;
+  min-height: 66px;
+}
+
+@media (min-width: 1024px) {
+  .main .stage {
+    grid-template-columns: minmax(0, 1fr) 372px;
+    gap: var(--pad);
+  }
+
+  .block > :nth-child(2) {
+    flex: 1;
+  }
+}
+
+/* Wide enough for the title to sit on the paper beside the object, not above it. */
+@media (min-width: 1240px) {
+  .block {
+    margin-top: calc(-1 * var(--pad));
+  }
+
+  .title {
+    position: absolute;
+    top: var(--pad);
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  /* Close up, the object fills the paper, so only the note stays, on a label of its own. */
+  .title > * {
+    transition: opacity 0.2s;
+  }
+
+  .block:has([aria-pressed="true"]) .title > :not(.note) {
+    opacity: 0;
+  }
+
+  .block:has([aria-pressed="true"]) .note {
+    padding: var(--s3) var(--s4);
+    border-radius: 16px;
+    background: #fff;
+  }
+
+  .title h1 {
+    max-width: 8em;
+  }
+
+  .block > :nth-child(2) {
+    margin-left: 150px;
+  }
+}

@@ -35,17 +35,24 @@ export function useSecondsLeft(endsAt: number | undefined) {
 
 export const formatSeconds = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
-export function Clock({ endsAt, size = 20 }: { endsAt: number | undefined; size?: number }) {
+type Props = {
+  endsAt: number | undefined;
+  size?: number;
+  closed?: boolean; // left out: closed at zero
+};
+
+export function Clock({ endsAt, size = 20, closed }: Props) {
   const left = useSecondsLeft(endsAt);
-  const soon = left !== undefined && left > 0 && left <= 60;
+  const over = closed ?? left === 0;
+  const soon = !over && left !== undefined && left <= 60;
   return (
     <span className={`${styles.clock} ${soon ? styles.soon : ""}`} style={{ fontSize: size * 0.8 }}>
       <svg viewBox="0 0 20 20" width={size} height={size} aria-hidden="true">
         <circle cx="10" cy="10" r="8" pathLength="60" className={styles.track} />
         {/* The ring empties over the last minute. */}
-        <circle cx="10" cy="10" r="8" pathLength="60" className={styles.ring} strokeDasharray={`${Math.min(left ?? 60, 60)} 60`} />
+        <circle cx="10" cy="10" r="8" pathLength="60" className={styles.ring} strokeDasharray={`${over ? 0 : Math.min(left ?? 60, 60)} 60`} />
       </svg>
-      <span role="timer">{left === undefined ? "–:––" : left ? formatSeconds(left) : "Closed"}</span>
+      <span role="timer">{over ? "Closed" : left === undefined ? "–:––" : formatSeconds(left)}</span>
     </span>
   );
 }

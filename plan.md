@@ -1,6 +1,6 @@
 # Live Auction: plan
 
-Last updated: 2026-12-27. Status: **steps 0 to 3 are built. Next: step 4, the lot page.**
+Last updated: 2026-12-27. Status: **steps 0 to 4 are built. Next: step 5, the home page.**
 
 A real-time auction site where many people bid on the same object at once. Everyone sees the same price and the same clock, and the server decides who won. It is a portfolio piece, so it uses play money, a guest can bid within seconds, and the hard parts are visible to a visitor, not hidden in the code.
 
@@ -40,7 +40,7 @@ Folder: `E:\Calude Work\Live Auction`. Repo: https://github.com/mokraizem/Live-A
 
 Real payments, email accounts, selling your own items, chat, an admin panel, automatic max bids, several languages.
 
-**What is sold:** old objects: a camera, a radio, lamps, a toy car, a pilot's helmet. Seven lots, each rendered from a free 3D model, so every one can be turned around. Credited on the page and in `public/lots/CREDITS.md`.
+**What is sold:** old objects: a camera, a radio, lamps, a toy car, a pilot's helmet. Seven lots, each rendered from a free 3D model, so every one can be turned around. Credited on each lot page and in `public/lots/CREDITS.md`.
 
 ---
 
@@ -58,7 +58,7 @@ Versions are the current releases checked on 2026-12-27. They get pinned exactly
 | Database | PostgreSQL 18 | Row locks are what make bidding correct. |
 | Database access | `postgres` 4.4.0 with plain SQL files | The locking query is the heart of the project, so it should be readable, not hidden in an ORM. |
 | Input checks | Zod 4.6.7 | Every socket message is validated on the server. |
-| Tests | Vitest 5.1.2, Playwright 1.66.1 | Vitest for bid rules against real Postgres. Playwright for two browsers bidding against each other. |
+| Tests | Vitest 5.1.2, Playwright 1.66.1 | Vitest for bid rules against real Postgres. Playwright joins in step 8, for two browsers bidding against each other. |
 | Entry point | Caddy | Puts the site and the socket on one address, so login cookies work without cross-origin setup. |
 | Runtime | Node 26 LTS, in Docker | |
 
@@ -74,11 +74,13 @@ Versions are the current releases checked on 2026-12-27. They get pinned exactly
 
 ```
 app/            Next.js pages and sections
-components/     shared UI (LotCard, PriceRoll, Countdown, WatchTray, ObjectViewer)
+app/lots/[item]/ the lot page
+app/design/     the design test page, with made-up bids
+components/     shared UI; Saleroom.tsx holds the one socket, useLot.ts the live state
 realtime/       Socket.IO server, auction closer, demo bidders
-lib/            bid rules and message shapes used by both sides
+lib/            message shapes used by both sides, first page data
 db/             numbered .sql migrations and seed lots
-public/lots/    photos and 3D models, with credits
+public/         lots/ (pictures, credits) and models/ (3D)
 tests/          Vitest and Playwright
 Dockerfile  compose.yaml  Caddyfile  dev.bat  plan.md
 ```
@@ -176,9 +178,9 @@ The five libraries overlap, and two of them moving the same element will fight. 
 | **GSAP** 3.15.1 | Scroll-driven scenes: hero hand-off and the pinned "Two bids" scene (ScrollTrigger, Draggable) | Buttons, lists, drawers |
 | **Motion** 15.0.3 | React interface state: rows changing order, items entering and leaving, the tray, drag to tray, the paddle | Scroll scenes |
 | **Anime.js** 5.1.0 | Small precise details: rolling digits, drawing the price line, the "Sold" stamp, the connection pulse | Layout or anything React adds and removes |
-| **Three.js** 0.188.0 | The camera you can turn around, in the hero and on its own lot page | Backgrounds, particles, decoration, the other six lots |
+| **Three.js** 0.188.0 | The object you can turn around: one in the hero, one on each lot page | Backgrounds, particles, decoration, cards |
 
-The other six lots turn too, but with a sheet of 24 pictures (90 to 270 KB, loaded when the mouse first arrives). Seven live 3D models on one page would be far heavier.
+In cards the objects turn too, but with a sheet of 24 pictures (90 to 270 KB, loaded when the mouse first arrives). Seven live 3D models on one page would be far heavier.
 
 **What the research changed**
 
@@ -213,7 +215,7 @@ All together that is about 315 KB, too much to load at once. So:
 - Animate only `transform` and `opacity`, except SVG line drawing.
 - GSAP's ticker also drives Lenis, so scrolling has one loop. Lenis's own `autoRaf` stays off.
 - Three.js draws a frame only when something changed, and stops when off screen. Pixel ratio is capped at 2. One 3D canvas per page.
-- 3D models are at most 1.5 MB each.
+- 3D models are at most 1.6 MB each. The helmet is the largest at 1.54 MB, the rest are 0.2 to 1.5 MB.
 - Every effect cleans up when its component leaves.
 - Bids never wait for an animation. The number changes first, then it animates.
 - **Reduced motion:** no pinning, no smooth scroll, no spin. Changes become short fades. Everything still works.
@@ -239,16 +241,19 @@ Everything done by dragging or double-clicking also has a button and works by ke
 
 Lenis covers the scrolling of the whole page.
 
-### Lot page `/lots/[id]`
+### Lot page `/lots/[item]`
+
+An address names the object, not one sale of it, so a link keeps working when the object goes back on sale.
 
 | # | Section | Mouse | Library |
 |---|---|---|---|
-| 1 | **Object viewer** | Drag to turn (3D) or pan (photo). Double click zooms. Hover marks details and flaws. | Three.js, or Motion for photos |
-| 2 | **Price and clock** | Hover shows the exact closing time and any extensions. Click switches between time left and closing time. | Anime.js |
+| 1 | **Object viewer** | Drag to turn, all seven in 3D. Double click zooms. Marks on the object name its details and flaws. | Three.js |
+| 2 | **Price and clock** | Digits roll to the new price, and the ring runs out with the time. | Anime.js |
 | 3 | **Paddle** | Drag the paddle up past the line to bid, or click "Bid $120". Drag back to cancel. Double click the amount to type your own. | Motion |
-| 4 | **Bid history** | New bids push in at the top. Hover a bidder to highlight all their bids. Click a bid to see it on the price line. | Motion |
-| 5 | **In the room** | Paddles of those watching. Hover for the name. Click to follow their bids. | Motion |
-| 6 | **Next lots** | Same rail as home, same behavior | Motion |
+| 4 | **Bid history** | New bids push in at the top. Hover a bidder to highlight all their bids. The same bid lights up on the price line. | Motion |
+| 5 | **How the price climbed** | Move along the line to see each bid. Double click or "Replay" draws it again. Also as a table. | Anime.js |
+| 6 | **In the room** | Paddles of those watching. Hover for the name. Click to follow their bids. | Motion |
+| 7 | **Closing next** | The next four lots, live. Hover lifts the object, click goes in. | CSS |
 
 On phones, price and bid button stay in a glass bar at the bottom.
 
@@ -297,7 +302,9 @@ Loading, empty, reconnecting (last known price, marked as old, bidding disabled)
 |---|---|
 | `guest:join` (name, paddle) | `lot:opened` (full state), `lot:closed` (with the winner) |
 | `lot:join` (answered with the full state), `lot:leave` | `bid:accepted` (the bid, new close, next amount, version) |
-| `bid:place` (bid id, lot, amount), answered with accepted or a reason | `room:count` |
+| `bid:place` (bid id, lot, amount), answered with accepted or a reason | `room:people` (how many, and the names and paddles of the first 12) |
+| `board:join` (answered with all lots) | `board:lot` (one lot's new price or state) |
+| `paddle:taken` (answered with the numbers in use) | |
 | `clock:read` | `you:outbid`, only to the person outbid |
 
 **Tables** (`db/001_tables.sql`)
@@ -341,7 +348,7 @@ Only Docker Desktop is needed on the PC. No Node, no npm, no Postgres.
 | `web` | Next.js |
 | `realtime` | Socket.IO, auction closing, demo bidders |
 | `db` | `postgres:18-alpine` with a named volume. Not reachable from outside Docker. |
-| `test` | Vitest, on databases of its own. Runs only when asked. Playwright joins in step 4. |
+| `test` | Vitest, on databases of its own. Runs only when asked. Playwright joins in step 8. |
 
 The realtime server applies new files from `db/` when it starts, so no separate service is needed for that.
 
@@ -375,11 +382,11 @@ Each step ends with something you can open or run, the git commands, and an upda
 - [x] **1. Docker base.** All services start, and an empty page loads at localhost:8080 with a working socket.
 - [x] **2. Design.** Working hero, cards, board, tray, colors and type on one test page, light and dark, with made-up bids. Second round: colored papers, icons, 3D camera, more to do with the mouse. **You approve the look here, before any section is built.**
 - [x] **3. Bidding core.** Tables, bid function, closing. Test: 50 bids at the same instant give one correct winner. Test: restart mid-auction, and it still closes on time. **Socket security:** sessions, channel checks and limits, with a test for each rule.
-- [ ] **4. Lot page.** Join, paddle, price, clock, history, reconnecting. Test: two browsers bidding against each other.
+- [x] **4. Lot page.** Join, paddle, price, clock, history, price line, reconnecting. Checked with three browsers in one room, including a server restart in the middle. `/` is a simple list of lots until step 5.
 - [ ] **5. Home page.** All seven sections, working without scroll effects or 3D.
 - [ ] **6. Demo bidders, watch tray, results.**
 - [ ] **7. Motion.** Lenis, GSAP scenes, the remaining Anime.js details, reduced motion. (The 3D viewer and rolling digits came forward to step 2.)
-- [ ] **8. Checks.** Speed targets, keyboard and screen reader, phone sizes, the slop checklist.
+- [ ] **8. Checks.** Speed targets, keyboard and screen reader, phone sizes, the slop checklist. The browser bidding test becomes part of `dev test`.
 - [ ] **9. Launch.** Production images, hosting, README with a short recording for the portfolio.
 
 Motion is used from step 4, since the paddle needs it. The heavier scroll work waits until the site is good without it.

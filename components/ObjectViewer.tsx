@@ -1,19 +1,15 @@
 "use client";
 
-import type { Icon } from "@phosphor-icons/react";
 import Image from "next/image";
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import styles from "./ObjectViewer.module.css";
-import type { createViewer, View } from "./viewer.ts";
-
-export type Part = { name: string; note: string; icon: Icon; point: View["at"]; view: View };
+import { objects } from "./objects.ts";
+import type { createViewer } from "./viewer.ts";
 
 type Props = {
-  model: string;
-  still: string;
+  item: string;
   alt: string;
-  home: View;
-  parts: Part[];
+  lift?: number; // px at the bottom to keep clear, for whole objects with people standing in front
   active: number | undefined;
   onActive: (part: number | undefined) => void;
 };
@@ -21,20 +17,21 @@ type Props = {
 const STEP = 0.35;
 const keys: Record<string, [number, number]> = { ArrowLeft: [-STEP, 0], ArrowRight: [STEP, 0], ArrowUp: [0, STEP / 2], ArrowDown: [0, -STEP / 2] };
 
-export function ObjectViewer({ model, still, alt, home, parts, active, onActive }: Props) {
+export function ObjectViewer({ item, alt, lift = 0, active, onActive }: Props) {
+  const { home, parts } = objects[item]!;
   const canvas = useRef<HTMLCanvasElement>(null);
   const marks = useRef<(HTMLButtonElement | null)[]>([]);
   const viewer = useRef<Awaited<ReturnType<typeof createViewer>>>(undefined);
   const grab = useRef<{ x: number; y: number; at: number; speed: number }>(undefined);
   const [ready, setReady] = useState(false);
 
-  // The still is already on screen. The 3D code (158 KB) and the model (690 KB) come after it, and never on data saver.
+  // The still is already on screen. The 3D code (158 KB) and the model (at most 1.5 MB) come after it, and never on data saver.
   useEffect(() => {
     if ((navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return;
     let gone = false;
     import("./viewer.ts")
       .then(({ createViewer }) =>
-        createViewer(canvas.current!, model, home, (project, az) => {
+        createViewer(canvas.current!, `/models/${item}.glb`, home, lift, (project, az) => {
           parts.forEach((part, i) => {
             const mark = marks.current[i];
             if (!mark) return;
@@ -55,7 +52,7 @@ export function ObjectViewer({ model, still, alt, home, parts, active, onActive 
       viewer.current?.destroy();
       viewer.current = undefined;
     };
-  }, [model, home, parts]);
+  }, [item, home, parts, lift]);
 
   useEffect(() => {
     viewer.current?.show(active === undefined ? home : parts[active]!.view);
@@ -77,7 +74,7 @@ export function ObjectViewer({ model, still, alt, home, parts, active, onActive 
 
   return (
     <div className={`${styles.viewer} ${ready ? styles.ready : ""}`}>
-      <Image src={still} alt={alt} width={1200} height={900} sizes="(min-width: 1024px) 60vw, 100vw" preload draggable={false} />
+      <Image src={`/lots/${item}.webp`} alt={alt} width={1200} height={900} sizes="(min-width: 1024px) 60vw, 100vw" preload draggable={false} style={lift ? { height: `calc(100% - ${lift}px)`, objectFit: "contain" } : undefined} />
       <canvas
         ref={canvas}
         role="img"

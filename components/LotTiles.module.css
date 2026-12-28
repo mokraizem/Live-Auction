@@ -1,0 +1,59 @@
+.tiles {
+  position: relative; /* keeps the hidden price text inside the scroll area */
+  display: grid;
+  grid-auto-columns: 220px;
+  grid-auto-flow: column;
+  gap: var(--s4);
+  margin: 0 calc(-1 * var(--margin)) 0 0;
+  padding: 0 var(--margin) var(--s2) 0;
+  overflow-x: auto;
+  list-style: none;
+}
+
+.tiles a {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: var(--s1) var(--s2);
+  border-radius: var(--r-card);
+  text-decoration: none;
+}
+
+.picture {
+  grid-column: 1 / -1;
+  overflow: hidden;
+  border-radius: var(--r-card);
+}
+
+.picture img {
+  width: 100%;
+  height: auto;
+  transform-origin: 50% 100%;
+  transition: scale 0.25s;
+}
+
+.tiles a:hover img {
+  scale: 1.08;
+}
+
+.title {
+  grid-column: 1 / -1;
+  margin-top: var(--s1);
+  font: var(--headline);
+}
+
+.cents {
+  font-size: 22px;
+  line-height: 28px;
+}
+
+@media (min-width: 1024px) {
+  .tiles {
+    grid-template-columns: repeat(4, 1fr);
+    grid-auto-flow: row;
+    row-gap: var(--s5);
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+  }
+}

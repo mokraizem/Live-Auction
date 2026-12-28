@@ -1,0 +1,128 @@
+.dialog {
+  width: min(480px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: var(--s5);
+  border: 0;
+  border-radius: var(--r-panel);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.dialog::backdrop {
+  background: rgb(0 0 0 / 0.5);
+}
+
+.dialog form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s3);
+}
+
+.dialog h2 {
+  font: var(--title-1);
+}
+
+.dialog p {
+  color: var(--ink-2);
+}
+
+.wheel {
+  position: relative;
+  overflow: hidden;
+  height: 216px;
+  margin: 0 calc(-1 * var(--s5));
+  touch-action: pan-y;
+}
+
+.wheel:focus-visible {
+  outline-offset: -6px;
+}
+
+.strip {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 103896px; /* 999 numbers, so any part of it can be grabbed */
+  cursor: grab;
+}
+
+.strip:active {
+  cursor: grabbing;
+}
+
+.face {
+  position: absolute;
+  top: 4px;
+  display: grid;
+  place-items: center;
+  width: 148px;
+  height: 148px;
+  margin-left: -74px;
+  border-radius: 74px;
+  background: var(--fill);
+  font: 800 54px/1 var(--display);
+  user-select: none;
+}
+
+.chosen {
+  z-index: 1;
+  background: var(--you);
+  color: var(--on-you);
+}
+
+.taken {
+  color: var(--ink-2);
+  text-decoration: line-through;
+}
+
+.handle {
+  position: absolute;
+  top: 140px;
+  left: calc(50% - 13px);
+  width: 26px;
+  height: 90px;
+  background: #b38f00;
+}
+
+.hint {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--ink-2);
+  font: var(--subhead);
+}
+
+.hint button {
+  color: var(--ink);
+}
+
+.dialog label {
+  display: grid;
+  gap: 6px;
+  font: var(--subhead);
+}
+
+.dialog input {
+  min-height: var(--hit);
+  padding: 0 var(--s4);
+  border: 1px solid var(--ink-2);
+  border-radius: 22px;
+  background: var(--surface);
+  font: var(--body);
+}
+
+.dialog .problem {
+  color: var(--outbid);
+  font: var(--subhead);
+}
+
+.problem:empty {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .dialog {
+    margin-bottom: 12px;
+  }
+}

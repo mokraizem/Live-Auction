@@ -1,5 +1,5 @@
 import type { Sql, TransactionSql } from "postgres";
-import type { Bid, Bidder, LotState, Refusal } from "../lib/messages.ts";
+import type { Bid, Bidder, LotState, LotSummary, Refusal } from "../lib/messages.ts";
 
 const LATE = 15; // a bid with less than this many seconds left moves the close to this many seconds from now
 const PAUSE = 20; // seconds between a sale and the next sale of the same item
@@ -93,7 +93,7 @@ export async function readLot(sql: Sql | TransactionSql, item: string): Promise<
     select lots.*, title, kind, made, condition, start_cents, step_cents,
       coalesce((select json_agg(b) from (
         select name, paddle, cents, (extract(epoch from at) * 1000)::bigint as at
-        from bids where lot = lots.id order by cents desc limit 20) b), '[]') as bids
+        from bids where lot = lots.id order by cents desc limit 100) b), '[]') as bids
     from lots join items on slug = item where item = ${item} order by id desc limit 1`;
   if (!row) return undefined;
   return {
@@ -105,9 +105,28 @@ export async function readLot(sql: Sql | TransactionSql, item: string): Promise<
     condition: row.condition,
     open: row.open,
     endsAt: row.ends_at.getTime(),
+    startCents: row.start_cents,
     nextCents: row.price_cents === null ? row.start_cents : row.price_cents + row.step_cents,
     stepCents: row.step_cents,
     version: row.version,
     bids: row.bids,
   };
+}
+
+/** The latest sale of every item, or of one, without its bids. */
+export async function readBoard(sql: Sql, item?: string): Promise<LotSummary[]> {
+  const rows = await sql`
+    select distinct on (item) lots.*, title, kind, start_cents, (select count(*)::int from bids where lot = lots.id) as bids
+    from lots join items on slug = item ${item ? sql`where item = ${item}` : sql``} order by item, id desc`;
+  return rows.map((row) => ({
+    lot: row.id,
+    item: row.item,
+    title: row.title,
+    kind: row.kind,
+    open: row.open,
+    endsAt: row.ends_at.getTime(),
+    cents: row.price_cents ?? row.start_cents,
+    bids: row.bids,
+    version: row.version,
+  }));
 }

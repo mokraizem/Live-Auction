@@ -10,9 +10,9 @@ import styles from "./Paddle.module.css";
 const RAISE = 74; // how far up the paddle must go to count, in px
 const REACH = 90;
 
-type Props = { number: number; bidCents: number; disabled?: boolean; onBid: () => void };
+type Props = { number: number | undefined; bidCents: number; disabled?: boolean; reason?: string; onBid: () => void };
 
-export function Paddle({ number, bidCents, disabled = false, onBid }: Props) {
+export function Paddle({ number, bidCents, disabled = false, reason = "You hold the top bid", onBid }: Props) {
   const x = useMotionValue(0);
   const y = useMotionValue(0);
   const still = useReducedMotion();
@@ -28,7 +28,7 @@ export function Paddle({ number, bidCents, disabled = false, onBid }: Props) {
       {/* The button below does the same job for keyboards and screen readers. */}
       <div className={`${styles.area} ${raised ? styles.raised : ""}`} aria-hidden="true">
         <p className={styles.line}>
-          <span>{disabled ? "You hold the top bid" : raised ? `Let go to bid ${amount}` : "Raise your paddle past the line"}</span>
+          <span>{disabled ? reason : raised ? `Let go to bid ${amount}` : "Raise your paddle past the line"}</span>
         </p>
         <motion.div
           className={styles.handle}
@@ -44,7 +44,7 @@ export function Paddle({ number, bidCents, disabled = false, onBid }: Props) {
             if (y.get() <= -RAISE) onBid();
           }}
         >
-          <span className={styles.face}>{number}</span>
+          <span className={styles.face}>{number ?? "?"}</span>
         </motion.div>
       </div>
       <button type="button" className={`${button.button} ${button.bid}`} disabled={disabled} onClick={onBid}>

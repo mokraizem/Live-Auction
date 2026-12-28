@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import type { ReactNode } from "react";
+import { Saleroom } from "../components/Saleroom.tsx";
 import "./globals.css";
 
 // Bricolage Grotesque, basic Latin only. Headings, prices, clocks and paddles.
@@ -14,7 +15,9 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className={bricolage.variable}>
-      <body>{children}</body>
+      <body>
+        <Saleroom>{children}</Saleroom>
+      </body>
     </html>
   );
 }

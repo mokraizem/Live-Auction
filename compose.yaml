@@ -23,6 +23,8 @@ services:
   web:
     <<: *app
     command: npm run web
+    depends_on:
+      realtime: { condition: service_healthy }
 
   realtime:
     <<: *app

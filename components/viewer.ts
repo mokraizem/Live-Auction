@@ -1,11 +1,12 @@
 import {
-  ACESFilmicToneMapping, DirectionalLight, PerspectiveCamera, PMREMGenerator, Scene, Vector3, WebGLRenderer, type Mesh, type MeshStandardMaterial,
+  ACESFilmicToneMapping, Box3, DirectionalLight, Group, PerspectiveCamera, PMREMGenerator, Scene, Vector3, WebGLRenderer, type Mesh, type MeshStandardMaterial,
 } from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
-/** Where the eye is: turned `az`, raised `el` (radians), looking at `at`, seeing `tall` model units from top to bottom. */
+/** Where the eye is: turned `az`, raised `el` (radians), looking at `at`, seeing `tall` from top to bottom.
+ * Counted from the object's center, with its longest side 2 long. */
 export type View = { az: number; el: number; tall: number; at: [number, number, number] };
 
 const FOV = 20;
@@ -17,9 +18,16 @@ export async function createViewer(
   canvas: HTMLCanvasElement,
   src: string,
   home: View,
+  lift: number, // px at the bottom to leave for the people in front
   onDraw: (project: (point: View["at"]) => { x: number; y: number }, az: number) => void,
 ) {
-  const model = (await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(src)).scene;
+  const object = (await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(src)).scene;
+  // The models come in every size, from a 2 cm toy to a 26 m post. Make them all the same.
+  const box = new Box3().setFromObject(object);
+  const size = box.getSize(new Vector3());
+  object.position.sub(box.getCenter(new Vector3()));
+  const model = new Group().add(object);
+  model.scale.setScalar(2 / Math.max(size.x, size.y, size.z));
   const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.toneMapping = ACESFilmicToneMapping;
@@ -30,7 +38,7 @@ export async function createViewer(
   const room = pmrem.fromScene(new RoomEnvironment(), 0.02);
   scene.environment = room.texture;
   scene.environmentIntensity = 0.75;
-  const eye = new PerspectiveCamera(FOV, 1, 0.1, 200);
+  const eye = new PerspectiveCamera(FOV, 1, 0.1, 50);
   const light = new DirectionalLight(0xffffff, 1.2);
   light.position.set(-3, 5, 4);
   eye.add(light); // the light follows the eye, so every side is lit the same
@@ -82,8 +90,8 @@ export async function createViewer(
     if (!canvas.clientWidth) return;
     ({ clientWidth: width, clientHeight: height } = canvas);
     renderer.setSize(width, height, false);
-    eye.aspect = width / height;
-    eye.updateProjectionMatrix();
+    eye.aspect = width / (height - lift);
+    eye.setViewOffset(width, height - lift, 0, 0, width, height); // draws on below the framed part
     draw(performance.now()); // in the same frame, or the resized canvas flashes empty
   });
   resize.observe(canvas);

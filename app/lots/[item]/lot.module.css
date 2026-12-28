@@ -1,0 +1,109 @@
+.tools {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+
+.back {
+  text-decoration: none;
+}
+
+.me {
+  display: grid;
+  place-items: center;
+  width: var(--hit);
+  height: var(--hit);
+  border-radius: 22px;
+  background: var(--you);
+  color: var(--on-you);
+  font: 800 17px/1 var(--display);
+}
+
+.people {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  font-weight: 600;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s8) var(--s7);
+}
+
+.columns h2 + ul {
+  margin-top: var(--s2);
+}
+
+.facts {
+  padding: 0;
+  list-style: none;
+}
+
+.facts li {
+  display: flex;
+  align-items: center;
+  gap: var(--s4);
+  min-height: 68px;
+}
+
+.facts li + li {
+  border-top: 1px solid var(--separator);
+}
+
+.facts svg {
+  flex: none;
+}
+
+.facts span {
+  color: var(--ink-2);
+  font: var(--subhead);
+}
+
+.facts strong {
+  display: block;
+  color: var(--ink);
+  font: var(--headline);
+}
+
+.columns ~ section h2 {
+  margin-bottom: var(--s5);
+}
+
+/* Glass bar for phones: the price and the bid button stay in reach. */
+.bar {
+  position: fixed;
+  right: 12px;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  left: 12px;
+  z-index: 15;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  padding: 8px 8px 8px 20px;
+  border-radius: 30px;
+  background: var(--glass-fill);
+  box-shadow: var(--glass-edge);
+  backdrop-filter: var(--glass-blur);
+}
+
+.bar small {
+  display: block;
+  font: var(--footnote);
+}
+
+.bar strong {
+  font: 700 22px/24px var(--display);
+}
+
+@media (min-width: 1024px) {
+  .bar {
+    display: none;
+  }
+
+  .columns {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+}
