@@ -1,0 +1,68 @@
+.claim {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  padding: 6px var(--s4) 6px 6px;
+  border: 0;
+  border-radius: 30px;
+  background: var(--ink);
+  box-shadow: 0 8px 28px rgb(0 0 0 / 0.3);
+  color: var(--page);
+  text-align: left;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.claim:hover {
+  scale: 1.02;
+}
+
+.claim strong {
+  display: block;
+  font: var(--headline);
+}
+
+.claim small {
+  opacity: 0.75;
+  font: var(--subhead);
+}
+
+.small {
+  display: grid;
+  flex: none;
+  place-items: center;
+  overflow: hidden;
+  width: 48px;
+  height: 48px;
+  border-radius: 24px;
+}
+
+.small img {
+  max-width: none;
+  width: 60px;
+  height: 45px;
+  object-fit: contain;
+}
+
+.picture {
+  position: relative;
+  display: grid;
+  place-items: center;
+  border-radius: calc(var(--r-panel) - var(--pad));
+}
+
+.picture img {
+  width: auto;
+  height: 220px;
+  object-fit: contain;
+}
+
+.clock {
+  position: absolute;
+  top: var(--s3);
+  right: var(--s3);
+  padding: 6px var(--s3);
+  border-radius: 24px;
+  background: var(--surface);
+  color: var(--ink);
+}

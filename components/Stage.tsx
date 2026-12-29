@@ -7,6 +7,7 @@ import { BidPanel } from "./BidPanel.tsx";
 import { Crowd } from "./Crowd.tsx";
 import { objects } from "./objects.ts";
 import { ObjectViewer } from "./ObjectViewer.tsx";
+import { PictureViewer } from "./PictureViewer.tsx";
 import page from "./page.module.css";
 import type { useSale } from "./useSale.ts";
 
@@ -17,7 +18,7 @@ type Props = { sale: ReturnType<typeof useSale>; talk: string; more?: ReactNode;
 /** One lot on its paper: the object, the room in front of it, and the panel to bid from. */
 export function Stage({ sale, talk, more, after, said }: Props) {
   const { lot, count, leader, highlighted, point } = sale;
-  const { parts } = objects[lot.item]!;
+  const parts = objects[lot.item]?.parts; // only the seven objects can be turned around
   const [part, setPart] = useState<number>();
 
   return (
@@ -33,15 +34,15 @@ export function Stage({ sale, talk, more, after, said }: Props) {
           {more}
           <p className={page.note} aria-live="polite">
             {part === undefined ? (
-              "Drag to turn it, double‑click to look closer"
+              parts ? "Drag to turn it, double‑click to look closer" : "Double‑click to look closer, then move across it"
             ) : (
               <>
-                <strong>{parts[part]!.name}</strong> {parts[part]!.note}
+                <strong>{parts![part]!.name}</strong> {parts![part]!.note}
               </>
             )}
           </p>
         </div>
-        <ObjectViewer item={lot.item} alt={lot.title} lift={lot.item === "camera" ? 0 : 84} active={part} onActive={setPart} />
+        {parts ? <ObjectViewer item={lot.item} alt={lot.title} lift={lot.item === "camera" ? 0 : 84} active={part} onActive={setPart} /> : <PictureViewer src={lot.picture} alt={lot.title} />}
         <Crowd bidders={sale.bidders.slice(0, 7)} leader={leader?.paddle} highlighted={highlighted} onHighlight={point} onPick={sale.follow} said={said} />
       </div>
       <BidPanel

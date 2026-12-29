@@ -10,8 +10,8 @@ import "./globals.css";
 const bricolage = localFont({ src: "./fonts/bricolage.woff2", weight: "500 800", variable: "--bricolage" });
 
 export const metadata: Metadata = {
-  title: "Live Auction",
-  description: "Bid on old cameras, radios, lamps and toys, live, with play money.",
+  title: "Going Twice",
+  description: "A live auction for old cameras, radios, lamps and toys, with play money.",
 };
 
 // Phones lay the page out as wide as a PC window and shrink it to the screen, so they show the very same page. Pinch to zoom in.

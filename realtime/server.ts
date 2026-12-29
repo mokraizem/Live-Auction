@@ -4,29 +4,35 @@ import type { AddressInfo } from "node:net";
 import type { Sql } from "postgres";
 import { Server, type Socket } from "socket.io";
 import { z } from "zod";
-import { REACTIONS, type Bidder, type ClientEvents, type Reply, type ServerEvents } from "../lib/messages.ts";
-import { closeDue, forgetSales, lotsOf, openDue, placeBid, readBoard, readLot, readSold, SOLD_SHOWN } from "./auction.ts";
-import { forgetOld, react, readChat, say } from "./chat.ts";
+import { KINDS, REACTIONS, type Bidder, type ClientEvents, type Reply, type ServerEvents } from "../lib/messages.ts";
+import { accountRoutes, personName } from "./accounts.ts";
+import { bidsOf, block, isAdmin, latestMessages, listItems, listPeople, overview, putOnSale, saveItem } from "./admin.ts";
+import { claimsOf, forgetSales, keepClaims, lotsOf, openDue, ownedBy, placeBid, readBoard, readLot, readSold, settleDue, SOLD_SHOWN, type Closed } from "./auction.ts";
+import { clusterOver } from "./cluster.ts";
+import { forgetOld, react, readChat, removeMessage, say } from "./chat.ts";
 import { demoBid, demosAt, seatDemos } from "./demo.ts";
-import { cookieFor, createGuest, deleteExpired, deleteGuest, findGuest, livingGuests, renewGuest, secretFrom, takenPaddles, takePaddle, type Guest } from "./guests.ts";
+import { cookieFor, createSession, deleteExpired, endSession, findGuest, livingSessions, rename, renewSession, secretFrom, takenPaddles, readMe, takePaddle, type Guest } from "./guests.ts";
 import { Limit } from "./limit.ts";
+import { readPicture } from "./pictures.ts";
 
 const SOCKETS_PER_GUEST = 5;
 const PADDLES_SHOWN = 60;
 const RESULTS = 40; // on the results page
 
-type Data = { guest: string; me: Bidder | null };
-type Io = Server<ClientEvents, ServerEvents, Record<string, never>, Data>;
-type S = Socket<ClientEvents, ServerEvents, Record<string, never>, Data>;
+type Data = { guest: string; session: string; me: Bidder | null };
+type BetweenServers = { person: (id: string) => void };
+type Io = Server<ClientEvents, ServerEvents, BetweenServers, Data>;
+type S = Socket<ClientEvents, ServerEvents, BetweenServers, Data>;
 
 // strictObject: a message with anything extra in it is refused, not trimmed.
+const words = (most: number) => z.string().max(400).transform((s) => s.normalize("NFC").replace(/\s+/g, " ").trim()).pipe(z.string().min(1).max(most).regex(/^[^\p{C}]*$/u));
 const slug = z.string().regex(/^[a-z-]{1,40}$/);
 const shapes = {
   "clock:read": z.strictObject({}),
   "paddle:taken": z.strictObject({}),
   "board:join": z.strictObject({}),
   "guest:join": z.strictObject({
-    name: z.string().max(80).transform((s) => s.normalize("NFKC").trim()).pipe(z.string().regex(/^[\p{L}\p{N}][\p{L}\p{M}\p{N} .'-]{0,19}$/u)),
+    name: personName,
     paddle: z.int().min(1).max(999),
   }),
   "lot:join": z.strictObject({ item: slug }),
@@ -42,6 +48,27 @@ const shapes = {
   }),
   "chat:react": z.strictObject({ id: z.uuid(), reaction: z.enum(REACTIONS), on: z.boolean() }),
   "bid:place": z.strictObject({ id: z.uuid(), lot: z.int().min(1).max(2 ** 31 - 1), cents: z.int().min(1).max(100_000_000) }),
+  "me:rename": z.strictObject({ name: personName }),
+  "me:items": z.strictObject({}),
+  "admin:overview": z.strictObject({}),
+  "admin:items": z.strictObject({}),
+  "admin:save": z.strictObject({
+    slug: slug.nullable(),
+    title: words(60),
+    kind: z.enum(KINDS),
+    made: words(60),
+    condition: words(80),
+    startCents: z.int().min(100).max(50_000_000),
+    stepCents: z.int().min(100).max(1_000_000),
+    runSeconds: z.int().min(60).max(7 * 86_400),
+    again: z.boolean(),
+  }),
+  "admin:sale": z.strictObject({ slug, on: z.boolean() }),
+  "admin:people": z.strictObject({ search: z.string().max(100).transform((s) => s.trim()) }),
+  "admin:person": z.strictObject({ id: z.uuid() }),
+  "admin:block": z.strictObject({ id: z.uuid(), on: z.boolean() }),
+  "admin:chat": z.strictObject({}),
+  "admin:remove": z.strictObject({ id: z.uuid() }),
 };
 type Shapes = typeof shapes;
 type Event = keyof Shapes;
@@ -50,6 +77,7 @@ const isEvent = (event: unknown): event is Event => typeof event === "string" &&
 const BOARD = "board";
 const itemRoom = (item: string) => `item:${item}`;
 const chatRoom = (item: string) => `chat:${item}`;
+const sessionRoom = (session: string) => `session:${session}`;
 const guestRoom = (guest: string) => `guest:${guest}`;
 
 /** Browsers let any site call this server and attach nothing we can trust but Origin, so only our own pages pass. */
@@ -80,17 +108,42 @@ export async function startServer(sql: Sql, port: number, { demo = false } = {})
 
     if (req.method === "DELETE") {
       if (guest) {
-        await deleteGuest(sql, guest.id);
-        io.in(guestRoom(guest.id)).disconnectSockets(true);
+        await endSession(sql, guest);
+        io.in(sessionRoom(guest.session)).disconnectSockets(true);
       }
       return res.writeHead(204, { "Set-Cookie": cookieFor("") }).end();
     }
     if (req.method !== "POST") return res.writeHead(405).end();
+    if (guest?.blocked) return res.writeHead(403, { "Content-Type": "application/json" }).end(JSON.stringify({ reason: "blocked" }));
     if (!guest && !limits.sessions.allows(addressOf(req))) return res.writeHead(429).end();
 
-    if (guest) await renewGuest(sql, guest.id);
-    res.writeHead(200, { "Content-Type": "application/json", "Set-Cookie": cookieFor(guest ? secret : await createGuest(sql)) });
-    return res.end(JSON.stringify({ me: guest?.me ?? null }));
+    if (guest) await renewSession(sql, guest);
+    res.writeHead(200, { "Content-Type": "application/json", "Set-Cookie": cookieFor(guest ? secret : await createSession(sql)) });
+    return res.end(JSON.stringify({ me: guest?.me ?? null, account: guest?.account ?? null }));
+  }
+
+  const accounts = accountRoutes(sql, {
+    async signedIn(account, was, items) {
+      for (const closed of await keepClaims(sql, account)) await announce(closed);
+      for (const item of new Set(items)) {
+        // The same lot, now with the account's name and paddle on the bids.
+        const lot = await readLot(sql, item);
+        if (lot) io.to(itemRoom(item)).emit("lot:opened", lot);
+        await tellBoard(item);
+      }
+      if (was) io.in(guestRoom(was)).disconnectSockets(true); // the other windows come back with the new session
+    },
+    signedOut: (account) => io.in(guestRoom(account)).disconnectSockets(true),
+    changed: updateWindows,
+    itemChanged,
+  });
+
+  async function picture(res: ServerResponse, id: string | undefined) {
+    const picture = z.uuid().safeParse(id).success && (await readPicture(sql, id!));
+    if (!picture) return res.writeHead(404).end();
+    // It came from a visitor, so it may be shown and nothing else.
+    res.writeHead(200, { "Content-Type": picture.type, "Cache-Control": "public, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; sandbox" });
+    return res.end(picture.bytes);
   }
 
   async function health(res: ServerResponse) {
@@ -105,8 +158,9 @@ export async function startServer(sql: Sql, port: number, { demo = false } = {})
   }
 
   const http = createServer((req, res) => {
-    const [, page, item] = req.url!.split("/");
-    const answer = page === "session" ? session(req, res) : page === "healthz" ? health(res) : page === "lots" || page === "sold" ? read(res, page, item) : res.writeHead(404).end();
+    const [, page, item, more] = req.url!.split("/");
+    const own = page !== "account" || fromOwnPage(req);
+    const answer = !own ? res.writeHead(403).end() : page === "account" ? accounts.handle(req, res, addressOf(req), item, more) : page === "pictures" ? picture(res, item) : page === "session" ? session(req, res) : page === "healthz" ? health(res) : page === "lots" || page === "sold" ? read(res, page, item) : res.writeHead(404).end();
     Promise.resolve(answer).catch((error) => {
       console.error(req.url, error);
       if (!res.headersSent) res.writeHead(503);
@@ -115,6 +169,7 @@ export async function startServer(sql: Sql, port: number, { demo = false } = {})
   });
 
   const io: Io = new Server(http, {
+    adapter: clusterOver(sql),
     transports: ["websocket"],
     serveClient: false,
     maxHttpBufferSize: 4096,
@@ -125,7 +180,7 @@ export async function startServer(sql: Sql, port: number, { demo = false } = {})
         if (!fromOwnPage(req)) return done("origin", false);
         if (!limits.connections.allows(addressOf(req))) return done("too many", false);
         const guest = await findGuest(sql, secretFrom(req.headers.cookie));
-        if (!guest) return done("no session", false);
+        if (!guest || guest.blocked) return done("no session", false);
         guestOf.set(req, guest);
         done(null, true);
       } catch (error) {
@@ -135,20 +190,22 @@ export async function startServer(sql: Sql, port: number, { demo = false } = {})
     },
   });
 
-  const stillHere = async (guest: string) => (await livingGuests(sql, [guest])).has(guest);
+  const stillHere = async ({ data: { session } }: S) => (await livingSessions(sql, [session])).has(session);
 
-  /** Everyone in an item's room. Someone with two windows open counts once. */
-  function peopleIn(item: string) {
-    const people = new Map<string, Bidder | null>();
-    for (const id of io.sockets.adapter.rooms.get(itemRoom(item)) ?? []) {
-      const socket = io.sockets.sockets.get(id);
-      if (socket) people.set(socket.data.guest, socket.data.me);
+  /** Every open window, on whichever server. If another server just stopped and does not answer, the ones on this server. */
+  const windows = () => io.fetchSockets().catch(() => [...io.sockets.sockets.values()]);
+
+  /** Everyone in each item's room. Someone with two windows open counts once. */
+  async function everyone() {
+    const rooms = new Map<string, Map<string, Bidder | null>>();
+    for (const socket of await windows()) {
+      for (const item of itemsOf(socket)) rooms.set(item, (rooms.get(item) ?? new Map()).set(socket.data.guest, socket.data.me));
     }
-    return people;
+    return rooms;
   }
 
-  function tellPeople(item: string) {
-    const people = peopleIn(item);
+  async function tellPeople(item: string) {
+    const people = (await everyone()).get(item) ?? new Map<string, Bidder | null>();
     const bidders = [...people.values()].filter((me) => me !== null).slice(0, PADDLES_SHOWN);
     io.to(itemRoom(item)).emit("room:people", { item, count: people.size, bidders, demo: demosAt(demos, item).map(({ name, paddle }) => ({ name, paddle })) });
     io.to(BOARD).emit("board:people", { item, count: people.size });
@@ -157,6 +214,37 @@ export async function startServer(sql: Sql, port: number, { demo = false } = {})
   async function tellBoard(item: string) {
     const [lot] = await readBoard(sql, item);
     if (lot) io.to(BOARD).emit("board:lot", lot);
+  }
+
+  /** A lot has closed, went to the next bidder, or is settled for good. */
+  async function announce(closed: Closed) {
+    io.to(itemRoom(closed.item)).emit("lot:closed", closed);
+    await tellBoard(closed.item);
+    if (closed.winner && !closed.claimUntil) io.to(BOARD).emit("board:sold", (await readSold(sql, 1, closed.lot))[0]!);
+  }
+
+  /** Reads this person again, for every window they have open. */
+  async function updateWindows(guest: string) {
+    io.serverSideEmit("person", guest);
+    await updateHere(guest);
+  }
+
+  async function updateHere(guest: string) {
+    for (const id of io.sockets.adapter.rooms.get(guestRoom(guest)) ?? []) {
+      const window = io.sockets.sockets.get(id)!;
+      window.data.me = await readMe(sql, guest);
+      await Promise.all(itemsOf(window).map(tellPeople));
+    }
+  }
+
+  const failed = (error: unknown) => console.error("could not tell the room", error);
+  io.on("person", (guest) => void updateHere(guest).catch(failed));
+
+  /** An item has new words or numbers, or came on or off sale. */
+  async function itemChanged(slug: string) {
+    const lot = await readLot(sql, slug);
+    if (lot) io.to(itemRoom(slug)).emit("lot:opened", lot);
+    io.to(BOARD).emit("board:all", await readBoard(sql));
   }
 
   /** The one way to bid, for people and demo bidders alike. */
@@ -172,7 +260,7 @@ export async function startServer(sql: Sql, port: number, { demo = false } = {})
     return { ok: true };
   }
 
-  const itemsOf = (socket: S) => [...socket.rooms].filter((room) => room.startsWith("item:")).map((room) => room.slice(5));
+  const itemsOf = (socket: Pick<S, "rooms">) => [...socket.rooms].filter((room) => room.startsWith("item:")).map((room) => room.slice(5));
 
   // The guest always comes from the socket's session, never from the message.
   const actions: { [E in Event]: (socket: S, message: z.output<Shapes[E]>) => Promise<Reply> | Reply } = {
@@ -181,29 +269,25 @@ export async function startServer(sql: Sql, port: number, { demo = false } = {})
     "guest:join": async (socket, bidder) => {
       const reason = await takePaddle(sql, socket.data.guest, bidder);
       if (reason) return { ok: false, reason };
-      // Every window this guest has open now holds the same paddle.
-      for (const id of io.sockets.adapter.rooms.get(guestRoom(socket.data.guest)) ?? []) {
-        const window = io.sockets.sockets.get(id)!;
-        window.data.me = bidder;
-        itemsOf(window).forEach(tellPeople);
-      }
+      await updateWindows(socket.data.guest); // every window this guest has open now holds the same paddle
       return { ok: true };
     },
 
     "paddle:taken": async () => ({ ok: true, taken: await takenPaddles(sql) }),
 
     "board:join": async (socket) => {
-      if (!(await stillHere(socket.data.guest))) return { ok: false, reason: "signed-out" };
+      if (!(await stillHere(socket))) return { ok: false, reason: "signed-out" };
       await socket.join(BOARD);
-      const [lots, mine, sold] = await Promise.all([readBoard(sql), lotsOf(sql, socket.data.guest), readSold(sql, SOLD_SHOWN)]);
-      return { ok: true, lots, mine, sold, people: Object.fromEntries(lots.map(({ item }) => [item, peopleIn(item).size])) };
+      const { guest } = socket.data;
+      const [lots, mine, sold, claims, rooms] = await Promise.all([readBoard(sql), lotsOf(sql, guest), readSold(sql, SOLD_SHOWN), claimsOf(sql, guest), everyone()]);
+      return { ok: true, lots, mine, sold, claims, people: Object.fromEntries(lots.map(({ item }) => [item, rooms.get(item)?.size ?? 0])) };
     },
 
     "lot:join": async (socket, { item }) => {
-      if (!(await stillHere(socket.data.guest))) return { ok: false, reason: "signed-out" };
+      if (!(await stillHere(socket))) return { ok: false, reason: "signed-out" };
       if (!(await readLot(sql, item))) return { ok: false, reason: "not-found" };
       await socket.join(itemRoom(item));
-      tellPeople(item);
+      await tellPeople(item);
       // Read after joining: a bid in between arrives twice rather than never.
       return { ok: true, state: (await readLot(sql, item))! };
     },
@@ -211,13 +295,13 @@ export async function startServer(sql: Sql, port: number, { demo = false } = {})
     "lot:leave": async (socket, { item }) => {
       if (socket.rooms.has(itemRoom(item))) {
         await socket.leave(itemRoom(item));
-        tellPeople(item);
+        await tellPeople(item);
       }
       return { ok: true };
     },
 
     "chat:join": async (socket, { item }) => {
-      if (!(await stillHere(socket.data.guest))) return { ok: false, reason: "signed-out" };
+      if (!(await stillHere(socket))) return { ok: false, reason: "signed-out" };
       if (!(await readLot(sql, item))) return { ok: false, reason: "not-found" };
       await socket.join(chatRoom(item));
       return { ok: true, messages: await readChat(sql, item) };
@@ -251,12 +335,68 @@ export async function startServer(sql: Sql, port: number, { demo = false } = {})
       if (!limits.bids.allows(guest)) return { ok: false, reason: "slow-down" };
       return bidAs(guest, message);
     },
+
+    "me:rename": async (socket, { name }) => {
+      if (!(await stillHere(socket))) return { ok: false, reason: "signed-out" };
+      await rename(sql, socket.data.guest, name);
+      await updateWindows(socket.data.guest);
+      return { ok: true };
+    },
+
+    "me:items": async (socket) => {
+      if (!(await stillHere(socket))) return { ok: false, reason: "signed-out" };
+      return { ok: true, items: await ownedBy(sql, socket.data.guest) };
+    },
+
+    "admin:overview": async () => ({ ok: true, overview: await overview(sql, (await online()).size) }),
+
+    "admin:items": async () => ({ ok: true, items: await listItems(sql) }),
+
+    "admin:save": async (_, item) => {
+      const slug = await saveItem(sql, item);
+      if (!slug) return { ok: false, reason: "not-found" };
+      await itemChanged(slug);
+      return { ok: true, slug };
+    },
+
+    "admin:sale": async (_, { slug, on }) => {
+      const reason = await putOnSale(sql, slug, on);
+      if (reason) return { ok: false, reason };
+      await itemChanged(slug);
+      return { ok: true };
+    },
+
+    "admin:people": async (_, { search }) => ({ ok: true, people: await listPeople(sql, search, await online()) }),
+
+    "admin:person": async (_, { id }) => {
+      const [items, bids] = await Promise.all([ownedBy(sql, id), bidsOf(sql, id)]);
+      return { ok: true, items, bids };
+    },
+
+    "admin:block": async (_, { id, on }) => {
+      const reason = await block(sql, id, on);
+      if (reason) return { ok: false, reason };
+      io.in(guestRoom(id)).disconnectSockets(true);
+      return { ok: true };
+    },
+
+    "admin:chat": async () => ({ ok: true, messages: await latestMessages(sql) }),
+
+    "admin:remove": async (_, { id }) => {
+      const item = await removeMessage(sql, id);
+      if (!item) return { ok: false, reason: "not-found" };
+      io.to(chatRoom(item)).emit("chat:removed", { item, id });
+      return { ok: true };
+    },
   };
+
+  const online = async () => new Set((await windows()).map((s) => s.data.guest));
 
   async function act<E extends Event>(event: E, socket: S, message: unknown): Promise<Reply> {
     const parsed = shapes[event].safeParse(message);
     if (!parsed.success) return { ok: false, reason: "invalid" };
     try {
+      if (event.startsWith("admin:") && !((await stillHere(socket)) && (await isAdmin(sql, socket.data.guest)))) return { ok: false, reason: "not-allowed" };
       return await actions[event](socket, parsed.data as z.output<Shapes[E]>);
     } catch (error) {
       console.error(event, error);
@@ -267,8 +407,8 @@ export async function startServer(sql: Sql, port: number, { demo = false } = {})
   io.on("connection", (socket) => {
     const guest = guestOf.get(socket.request);
     if (!guest) return socket.disconnect(true);
-    socket.data = { guest: guest.id, me: guest.me };
-    socket.join(guestRoom(guest.id));
+    socket.data = { guest: guest.id, session: guest.session, me: guest.me };
+    socket.join([guestRoom(guest.id), sessionRoom(guest.session)]);
     if (io.sockets.adapter.rooms.get(guestRoom(guest.id))!.size > SOCKETS_PER_GUEST) return socket.disconnect(true);
 
     socket.onAny((event: unknown, ...args: unknown[]) => {
@@ -280,23 +420,28 @@ export async function startServer(sql: Sql, port: number, { demo = false } = {})
 
     socket.on("disconnecting", () => {
       const items = itemsOf(socket);
-      setImmediate(() => items.forEach(tellPeople));
+      setImmediate(() => items.forEach((item) => tellPeople(item).catch(failed)));
     });
   });
 
   async function everySecond() {
-    for (const closed of await closeDue(sql)) {
-      io.to(itemRoom(closed.item)).emit("lot:closed", closed);
-      await tellBoard(closed.item);
-      if (closed.winner) io.to(BOARD).emit("board:sold", (await readSold(sql, 1, closed.lot))[0]!);
+    // Every server tries, and whoever is first does the work for all.
+    const { count: first } = await sql`update beat set at = clock_timestamp() where at < clock_timestamp() - interval '900 ms'`;
+    if (!first) return;
+    for (const { closed, guests } of await settleDue(sql)) {
+      await announce(closed);
+      for (const guest of guests) io.to(guestRoom(guest)).emit("you:claims", await claimsOf(sql, guest));
     }
-    for (const item of await openDue(sql)) {
+    const { opened, gone } = await openDue(sql);
+    if (gone) io.to(BOARD).emit("board:all", await readBoard(sql));
+    for (const item of opened) {
       io.to(itemRoom(item)).emit("lot:opened", (await readLot(sql, item))!);
       await tellBoard(item);
     }
     if (!demos.length) return;
+    const rooms = await everyone();
     for (const lot of await readBoard(sql)) {
-      const offer = demoBid(lot, demosAt(demos, lot.item), peopleIn(lot.item).size);
+      const offer = demoBid(lot, demosAt(demos, lot.item), rooms.get(lot.item)?.size ?? 0);
       // A refusal only means that someone was faster.
       if (offer) await bidAs(offer.guest, { id: randomUUID(), lot: offer.lot, cents: offer.cents });
     }
@@ -304,12 +449,14 @@ export async function startServer(sql: Sql, port: number, { demo = false } = {})
 
   async function everyMinute() {
     Object.values(limits).forEach((limit) => limit.prune());
+    accounts.prune();
     await deleteExpired(sql);
     await forgetOld(sql);
     await forgetSales(sql);
+    await sql`delete from relay where at < now() - interval '1 minute'`;
     const sockets = [...io.sockets.sockets.values()];
-    const living = await livingGuests(sql, sockets.map((s) => s.data.guest));
-    sockets.filter((s) => !living.has(s.data.guest)).forEach((s) => s.disconnect(true));
+    const living = await livingSessions(sql, sockets.map((s) => s.data.session));
+    sockets.filter((s) => !living.has(s.data.session)).forEach((s) => s.disconnect(true));
   }
 
   /** Runs a job again and again, never two at once. A failure is logged and the next turn tries again. */
@@ -332,6 +479,8 @@ export async function startServer(sql: Sql, port: number, { demo = false } = {})
     };
   }
 
+  // Hosting may have put the server to sleep while nobody was here, so the first visitor finds lots that are open.
+  await everySecond();
   await new Promise<void>((ready) => http.listen(port, ready));
   const jobs = [repeat(everySecond, 1000), repeat(everyMinute, 60_000)];
 

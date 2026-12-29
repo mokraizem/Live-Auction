@@ -7,13 +7,16 @@ import { bid, openSaleroom } from "./saleroom.ts";
 // The whole site as visitors get it: the built pages and the socket server, behind the real Caddyfile.
 const SITE = "http://localhost:8080";
 const PAGES = ["/", "/lots/camera", "/results"];
+const ADMIN_PAGES = ["/items", "/settings", "/admin", "/admin/lots", "/admin/people", "/admin/chat"];
 let room: Awaited<ReturnType<typeof openSaleroom>>;
 let browser: Browser;
+let admin: string; // their cookie
 const running: ChildProcess[] = [];
 const broken: string[] = []; // errors in any page
 
 beforeAll(async () => {
   room = await openSaleroom("test_browser", { port: 3001 });
+  admin = (await room.admin("Ada")).cookie;
   running.push(spawn("node", ["node_modules/next/dist/bin/next", "start"], { stdio: "inherit" }), spawn("caddy", ["run"], { stdio: "ignore" }));
   // Its own sandbox needs rights that a container does not give, and it only visits our pages.
   browser = await chromium.launch({ executablePath: "/usr/bin/chromium-headless-shell", args: ["--no-sandbox", "--disable-dev-shm-usage"] });
@@ -26,8 +29,10 @@ afterAll(async () => {
   await room?.close();
 });
 
-async function visit(path: string, options: BrowserContextOptions = {}): Promise<Page> {
-  const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce", ...options })).newPage();
+async function visit(path: string, { cookie, ...options }: BrowserContextOptions & { cookie?: string } = {}): Promise<Page> {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce", ...options });
+  if (cookie) await context.addCookies([{ name: cookie.split("=")[0]!, value: cookie.slice(cookie.indexOf("=") + 1), url: SITE }]);
+  const page = await context.newPage();
   page.setDefaultTimeout(10_000);
   page.on("pageerror", (error) => broken.push(`${path}: ${error}`));
   await page.goto(SITE + path);
@@ -46,6 +51,9 @@ async function tabTo(page: Page, name: RegExp) {
 test("two visitors bid against each other and talk, one of them with only a keyboard", async () => {
   const [ann, ben] = await Promise.all([visit("/lots/lantern"), visit("/lots/lantern")]);
   await ann.getByText("2 people in the room").waitFor();
+  await tabTo(ann, /^Go in as a guest/);
+  await ann.keyboard.press("Enter");
+  await ben.getByRole("button", { name: "Go in as a guest" }).click();
 
   await tabTo(ann, /^Bid \$/);
   await ann.keyboard.press("Enter");
@@ -65,6 +73,49 @@ test("two visitors bid against each other and talk, one of them with only a keyb
   await ann.getByRole("list", { name: "Chat and bids" }).getByText("Is the lantern original?").waitFor();
 }, 60_000);
 
+test("a guest who wins is told to sign in, registers, and finds the item among theirs", async () => {
+  const page = await visit("/lots/radio");
+  await page.getByRole("button", { name: "Go in as a guest" }).click();
+  await page.getByRole("button", { name: /^Bid \$/ }).first().click();
+  await page.getByLabel("Your name").fill("Cleo");
+  await page.getByRole("button", { name: /^Take paddle/ }).click();
+  await page.getByText("You are leading").first().waitFor();
+  await room.sql`update lots set ends_at = clock_timestamp() where item = 'radio' and open`;
+  const won = page.getByRole("dialog");
+  await won.getByText("You won for").waitFor();
+  await won.getByRole("button", { name: "Register" }).click();
+  await page.getByLabel("Email").fill("cleo@example.com");
+  await page.getByLabel("Password").fill("correct horse");
+  await page.getByRole("button", { name: "Make my account" }).click();
+  await page.getByText("It is yours").waitFor();
+  await page.goto(`${SITE}/items`);
+  await page.getByText("Radio and disc player").first().waitFor();
+}, 45_000);
+
+test("an admin puts a lot of their own on sale, and blocks someone, who is told at once", async () => {
+  const [page, dan] = await Promise.all([visit("/admin/lots", { cookie: admin }), room.member("Dan").then(({ cookie }) => visit("/", { cookie }))]);
+  await page.getByRole("button", { name: "Add a lot" }).click();
+  await page.locator("input[type=file]").setInputFiles("public/lots/radio.webp");
+  await page.getByRole("dialog").locator("img").waitFor();
+  await page.getByLabel("What it is").fill("Second radio");
+  await page.getByLabel("Made of").fill("Plastic");
+  await page.getByLabel("Condition").fill("Silent");
+  await page.getByRole("button", { name: "Put it on sale" }).click();
+  await dan.locator("#board").getByText("Second radio").waitFor();
+  await page.getByRole("switch", { name: "Second radio is on sale" }).click();
+  await dan.locator("#board").getByText("Second radio").waitFor({ state: "detached" });
+
+  await page.getByRole("link", { name: "People" }).click();
+  await page.getByRole("button", { name: "Block Dan" }).click();
+  await dan.getByText(/blocked/i).first().waitFor();
+}, 45_000);
+
+test("the admin pages show nothing to anyone else", async () => {
+  const page = await visit("/admin/people", { cookie: (await room.member("Eve")).cookie });
+  await page.getByText("Only admins can see this page.").waitFor();
+  expect(await page.getByRole("button", { name: /^Block/ }).count()).toBe(0);
+}, 30_000);
+
 test("watched lots can be put in another order with the arrow keys", async () => {
   const page = await visit("/");
   const tray = page.getByRole("complementary", { name: "Watched lots" }).getByRole("link");
@@ -77,7 +128,7 @@ test("watched lots can be put in another order with the arrow keys", async () =>
 
 test("a phone shows the page as wide as a computer does, also while a lot closes", async () => {
   const page = await visit("/", { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
-  await page.getByText("7 live").waitFor();
+  await page.getByText(/[67] live/).waitFor(); // the radio of the test above may still be resting
   await page.evaluate(() => {
     const seen = window as unknown as { widest: number };
     seen.widest = 0;
@@ -86,17 +137,18 @@ test("a phone shows the page as wide as a computer does, also while a lot closes
       requestAnimationFrame(look);
     })();
   });
-  const guest = await room.guest(700);
+  const winner = await room.member("Finn"); // a guest would first get 5 minutes to sign in
   const { id, start_cents } = await room.lot("lantern");
-  await bid(guest, id, start_cents + 10_000); // one that also beats the bids of the test above
+  await bid(winner, id, start_cents + 10_000); // one that also beats the bids of the test above
   await room.sql`update lots set ends_at = clock_timestamp() where item = 'lantern' and open`;
   await page.locator("#sold").getByText("Lamp post with a hanging lantern").first().waitFor();
   expect(await page.evaluate(() => (window as unknown as { widest: number }).widest)).toBe(1240);
 }, 30_000);
 
-test.each(PAGES.flatMap((path) => (["light", "dark"] as const).map((colorScheme) => ({ path, colorScheme }))))("$path has no accessibility faults, $colorScheme", async ({ path, colorScheme }) => {
-  const page = await visit(path, { colorScheme });
+test.each([...PAGES, ...ADMIN_PAGES].flatMap((path) => (["light", "dark"] as const).map((colorScheme) => ({ path, colorScheme }))))("$path has no accessibility faults, $colorScheme", async ({ path, colorScheme }) => {
+  const page = await visit(path, ADMIN_PAGES.includes(path) ? { colorScheme, cookie: admin } : { colorScheme });
   await page.locator("h1").waitFor();
+  await page.waitForLoadState("networkidle");
   await page.evaluate(axe.source);
   const { violations } = await page.evaluate(() => (window as unknown as { axe: typeof axe }).axe.run());
   expect(violations.map((v) => `${v.id}: ${v.nodes[0]!.html}`)).toEqual([]);

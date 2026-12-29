@@ -1,6 +1,6 @@
-import { ArrowFatLinesUpIcon, CheckFatIcon, GavelIcon, HourglassHighIcon, HandPalmIcon, WifiSlashIcon, type Icon } from "@phosphor-icons/react";
+import { ArrowFatLinesUpIcon, CheckFatIcon, ClockCountdownIcon, GavelIcon, HourglassHighIcon, HandPalmIcon, WifiSlashIcon, type Icon } from "@phosphor-icons/react";
 
-export type LotStatus = "offline" | "open" | "leading" | "outbid" | "closing" | "sold" | "unsold";
+export type LotStatus = "offline" | "open" | "leading" | "outbid" | "closing" | "sold" | "unsold" | "claim";
 
 const looks: Record<LotStatus, { text: string; icon: Icon; color: string }> = {
   open: { text: "Open for bids", icon: HandPalmIcon, color: "--ink-2" },
@@ -8,6 +8,7 @@ const looks: Record<LotStatus, { text: string; icon: Icon; color: string }> = {
   outbid: { text: "You were outbid", icon: ArrowFatLinesUpIcon, color: "--outbid" },
   closing: { text: "Closing soon", icon: HourglassHighIcon, color: "--closing" },
   unsold: { text: "Closed without a bid", icon: GavelIcon, color: "--ink-2" },
+  claim: { text: "Waiting for the winner", icon: ClockCountdownIcon, color: "--closing" },
   offline: { text: "Reconnecting", icon: WifiSlashIcon, color: "--closing" },
   sold: { text: "Sold", icon: GavelIcon, color: "--ink-2" },
 };

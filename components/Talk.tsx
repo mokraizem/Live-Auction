@@ -1,12 +1,14 @@
 "use client";
 
-import { ArrowBendUpLeftIcon, ArrowDownIcon, ChatCircleDotsIcon, EyeIcon, FireIcon, HandPalmIcon, HandsClappingIcon, HeartIcon, PaperPlaneRightIcon, SmileyIcon, StarIcon, XIcon, type Icon } from "@phosphor-icons/react";
+import { ArrowBendUpLeftIcon, ArrowDownIcon, ChatCircleDotsIcon, EyeIcon, FireIcon, HandPalmIcon, HandsClappingIcon, HeartIcon, PaperPlaneRightIcon, SmileyIcon, StarIcon, TrashIcon, XIcon, type Icon } from "@phosphor-icons/react";
 import { AnimatePresence, motion } from "motion/react";
 import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { REACTIONS, type Bid, type Bidder, type ChatMessage, type Reaction, type Refusal } from "../lib/messages.ts";
 import { formatCents } from "../lib/money.ts";
 import button from "./button.module.css";
+import { Face } from "./Face.tsx";
 import styles from "./Talk.module.css";
+import { useSaleroom } from "./Saleroom.tsx";
 import type { useChat } from "./useChat.ts";
 
 const looks: Record<Reaction, { name: string; icon: Icon }> = {
@@ -44,6 +46,7 @@ type Props = {
 
 /** Who is in this lot's room, and what they say to each other. */
 export function Talk({ chat, bids, bidders, demo, count, leader, me, connected, followed, onFollow, onJoin }: Props) {
+  const { account, ask } = useSaleroom();
   const [text, setText] = useState("");
   const [answering, setAnswering] = useState<ChatMessage>();
   const [open, setOpen] = useState<string>(); // the message whose buttons a tap has opened
@@ -145,7 +148,7 @@ export function Talk({ chat, bids, bidders, demo, count, leader, me, connected, 
               >
                 {!same && (
                   <button type="button" className={`${styles.face} ${mine ? styles.you : ""}`} onClick={() => onFollow(line.paddle)} aria-label={`Follow ${line.name}, paddle ${line.paddle}`}>
-                    {line.paddle}
+                    <Face who={mine && me ? me : line} />
                   </button>
                 )}
                 <div className={styles.body}>
@@ -201,6 +204,11 @@ export function Talk({ chat, bids, bidders, demo, count, leader, me, connected, 
                       </button>
                     );
                   })}
+                  {account?.admin && (
+                    <button type="button" aria-label={`Remove this message by ${line.name}`} title="Remove" onClick={() => ask("admin:remove", { id: line.id })}>
+                      <TrashIcon size={20} weight="bold" aria-hidden />
+                    </button>
+                  )}
                   <button type="button" aria-label={`Answer ${line.name}`} title="Answer" onClick={() => answer(line)}>
                     <ArrowBendUpLeftIcon size={20} weight="bold" aria-hidden />
                   </button>
@@ -252,10 +260,10 @@ export function Talk({ chat, bids, bidders, demo, count, leader, me, connected, 
         <h2>{count === 1 ? "1 person here" : `${count} people here`}</h2>
         <ul>
           <AnimatePresence initial={false}>
-            {[...people, ...demo].map(({ paddle, name }) => (
+            {[...people, ...demo].map(({ paddle, name, photo }) => (
               <motion.li key={paddle} layout initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 24 }}>
                 <button type="button" aria-pressed={followed === paddle} onClick={() => onFollow(paddle)} title={`Follow ${name}'s bids and messages`}>
-                  <span className={`${styles.face} ${paddle === me?.paddle ? styles.you : ""}`}>{paddle}</span>
+                  <span className={`${styles.face} ${paddle === me?.paddle ? styles.you : ""}`}><Face who={{ paddle, ...(photo && { photo }) }} /></span>
                   <span className={styles.person}>
                     {name}
                     {paddle === me?.paddle && <small>You</small>}

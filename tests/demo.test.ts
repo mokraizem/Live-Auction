@@ -11,7 +11,7 @@ afterAll(() => room.close());
 
 const demos: Demo[] = [1, 2, 3].map((n) => ({ guest: `${n}`, name: `D${n} (demo)`, paddle: n }));
 const lot = (more: Partial<LotSummary> = {}): LotSummary => ({
-  lot: 7, item: "car", title: "", kind: "toy", made: "", condition: "", open: true, endsAt: 0, startCents: 10_000, cents: 10_000, nextCents: 10_000, leader: null, bids: 0, version: 1, ...more,
+  lot: 7, item: "car", title: "", kind: "toy", made: "", condition: "", picture: "", open: true, endsAt: 0, startCents: 10_000, cents: 10_000, nextCents: 10_000, leader: null, claimUntil: null, bids: 0, version: 1, ...more,
 });
 const eager = () => 0;
 
@@ -54,7 +54,7 @@ test("the room sees them labelled and apart from the people, and hears their bid
 
 test("week-old sales are cleared away, newer ones stay", async () => {
   const car = await room.lot("car");
-  await room.sql`insert into lots (item, open, ends_at, price_cents) values ('radio', false, now() - interval '8 days', 5000), ('radio', false, now() - interval '6 days', 5000)`;
+  await room.sql`insert into lots (item, open, ends_at, settled_at, price_cents) select 'radio', false, at, at, 5000 from (values (now() - interval '8 days'), (now() - interval '6 days')) v (at)`;
   await room.sql`insert into bids (id, lot, name, paddle, cents) select gen_random_uuid(), id, 'x', 5, 5000 from lots where not open and price_cents = 5000`;
   await room.everyMinute();
   expect(await room.sql`select from lots where price_cents = 5000 and not open`).toHaveLength(1);

@@ -1,9 +1,10 @@
 "use client";
 
-import { ArrowLeftIcon, ClockClockwiseIcon, CubeIcon, EyeIcon, HandPalmIcon, StairsIcon, WrenchIcon } from "@phosphor-icons/react";
+import { ArrowLeftIcon, ClockClockwiseIcon, ClockCountdownIcon, CubeIcon, EyeIcon, HandPalmIcon, StairsIcon, WrenchIcon } from "@phosphor-icons/react";
 import Link from "next/link";
 import button from "../../../components/button.module.css";
 import { Clock } from "../../../components/Clock.tsx";
+import { GuestNotice } from "../../../components/GuestNotice.tsx";
 import { Header } from "../../../components/Header.tsx";
 import { LotTiles } from "../../../components/LotTiles.tsx";
 import { objects } from "../../../components/objects.ts";
@@ -27,7 +28,7 @@ export function LotPage({ first }: { first: LotState }) {
   const sale = useSale(first, bidding);
   const chat = useChat(first.item);
   const { lot, leader } = sale;
-  const { credit } = objects[lot.item]!;
+  const credit = objects[lot.item]?.credit;
 
   const watched = watching.includes(lot.item);
   const watch = (
@@ -47,7 +48,7 @@ export function LotPage({ first }: { first: LotState }) {
       </Header>
 
       <main className={page.main}>
-        <Stage sale={sale} talk="#talk" more={watch} after="It goes back on sale in a moment." said={chat.said} />
+        <Stage sale={sale} talk="#talk" more={watch} after={lot.again ? "It goes back on sale in a moment." : "It is sold only once."} said={chat.said} />
 
         <Talk
           chat={chat}
@@ -92,11 +93,18 @@ export function LotPage({ first }: { first: LotState }) {
                   <strong>Late bids add time</strong>A bid in the last 15 seconds moves the close
                 </span>
               </li>
-              <li>
+              {credit && <li>
                 <CubeIcon size={24} aria-hidden />
                 <span>
                   <strong>3D object by {credit.by}</strong>
                   <a href={credit.url}>{credit.name}</a>, {credit.licence}
+                </span>
+              </li>}
+              <li>
+                <ClockCountdownIcon size={24} aria-hidden />
+                <span>
+                  <strong>Guests have 5 minutes to sign in</strong>
+                  If a guest wins and does not sign in in time, the lot goes to the next highest bidder for the price they bid
                 </span>
               </li>
             </ul>
@@ -111,16 +119,17 @@ export function LotPage({ first }: { first: LotState }) {
 
       <div className={styles.bar} data-bar>
         <span>
-          <small>{sale.status === "leading" ? "You lead" : leader ? `Paddle ${leader.paddle} leads` : "Starts at"}</small>
+          <small>{sale.status === "leading" ? "You lead" : !lot.open && leader ? `Paddle ${leader.paddle} won` : leader ? `Paddle ${leader.paddle} leads` : "Starts at"}</small>
           <strong>{formatCents(leader?.cents ?? lot.startCents)}</strong>
         </span>
-        <Clock endsAt={sale.endsAt} closed={!lot.open} />
+        <Clock endsAt={sale.endsAt} closed={!lot.open && !lot.claimUntil} />
         <button type="button" className={`${button.button} ${button.bid}`} disabled={!sale.canBid} onClick={() => sale.bid(lot.nextCents)}>
           <HandPalmIcon size={20} weight="fill" aria-hidden />
           Bid {formatCents(lot.nextCents)}
         </button>
       </div>
 
+      <GuestNotice item={first.item} />
       {bidding.dialog}
     </>
   );

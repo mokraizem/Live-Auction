@@ -5,14 +5,15 @@ const SHOWN = 60;
 
 /** Messages as the room sees them, without guest ids. */
 async function read(sql: Sql, where: ReturnType<Sql>): Promise<ChatMessage[]> {
-  return sql<ChatMessage[]>`
-    select m.id, m.name, m.paddle, m.text, (extract(epoch from m.at) * 1000)::float8 as at,
+  const rows = await sql<(ChatMessage & { photo: string | null })[]>`
+    select m.id, m.name, m.paddle, (select photo from guests where guests.id = m.guest) as photo, m.text, (extract(epoch from m.at) * 1000)::float8 as at,
       case when r.id is not null then json_build_object('name', r.name, 'paddle', r.paddle, 'text', r.text) end as reply,
       coalesce((select json_object_agg(reaction, paddles) from (
         select reaction, json_agg(paddle order by paddle) as paddles
         from reactions join guests on guests.id = guest where message = m.id group by reaction) x), '{}') as reactions
     from messages m left join messages r on r.id = m.reply
     where ${where} order by m.at desc limit ${SHOWN}`;
+  return rows.map(({ photo, ...message }) => (photo ? { ...message, photo } : message));
 }
 
 /** The last messages in an item's chat, oldest first. */
@@ -27,11 +28,11 @@ export async function say(
   const [saved] = await sql`
     insert into messages (id, item, guest, name, paddle, text, reply)
     select ${id}, ${item}, id, name, paddle, ${text}, (select m.id from messages m where m.id = ${reply} and m.item = ${item})
-    from guests where id = ${guest} and name is not null and expires_at > clock_timestamp()
+    from guests where id = ${guest} and name is not null and expires_at > clock_timestamp() and not blocked
     on conflict (id) do nothing returning id`;
   if (saved) return { said: (await read(sql, sql`m.id = ${id}`))[0]! };
 
-  const [me] = await sql`select name from guests where id = ${guest} and expires_at > clock_timestamp()`;
+  const [me] = await sql`select name from guests where id = ${guest} and expires_at > clock_timestamp() and not blocked`;
   if (!me) return { refused: "signed-out" };
   if (!me.name) return { refused: "no-paddle" };
   const [earlier] = await sql`select from messages where id = ${id} and guest = ${guest}`;
@@ -45,7 +46,7 @@ export async function react(
   { id, reaction, on }: { id: string; reaction: Reaction; on: boolean },
   items: string[],
 ): Promise<{ refused: Refusal } | { item: string; reactions: ChatMessage["reactions"] }> {
-  const [me] = await sql`select name from guests where id = ${guest} and expires_at > clock_timestamp()`;
+  const [me] = await sql`select name from guests where id = ${guest} and expires_at > clock_timestamp() and not blocked`;
   if (!me) return { refused: "signed-out" };
   if (!me.name) return { refused: "no-paddle" };
   const [message] = await sql`select item from messages where id = ${id} and item = any(${items})`;
@@ -57,3 +58,9 @@ export async function react(
 }
 
 export const forgetOld = (sql: Sql) => sql`delete from messages where at < now() - interval '1 day'`;
+
+/** Which chat it was in, or undefined if it was gone already. */
+export async function removeMessage(sql: Sql, id: string) {
+  const [row] = await sql`delete from messages where id = ${id} returning item`;
+  return row?.item as string | undefined;
+}

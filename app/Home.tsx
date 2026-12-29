@@ -94,15 +94,23 @@ function Room({ block, bidding }: { block: string; bidding: ReturnType<typeof us
   const [filter, setFilter] = useState<Kind>();
 
   const others = lots.filter((lot) => lot.item !== block);
-  // One tall card first and one wide card last make six lots fill the rows exactly.
-  const tall = ["lantern", "bronze-lamp"].find((item) => item !== block);
-  const wide = ["car", "radio"].find((item) => item !== block);
-  const place = (lot: LotSummary) => (lot.item === tall ? 0 : lot.item === wide ? 2 : 1);
+  // Rows of four: big cards take two places each, so just enough of them leave no gap at the end. The tall one needs two full rows beside it.
+  const bigs = (4 - (others.length % 4)) % 4;
+  const tall = others.length > 5 && bigs ? ["lantern", "bronze-lamp"].find((item) => others.some((lot) => lot.item === item)) : undefined;
+  const flat = (item: string) => ["car", "radio"].indexOf(item) + 1 || 3;
+  const wide = others
+    .map((lot) => lot.item)
+    .filter((item) => item !== tall)
+    .sort((a, b) => flat(a) - flat(b))
+    .slice(0, bigs - Number(!!tall));
+  const place = (lot: LotSummary) => (lot.item === tall ? 0 : wide.includes(lot.item) ? 2 : 1);
   const cards = others.filter((lot) => !filter || lot.kind === filter).sort((a, b) => place(a) - place(b));
 
   return (
     <section id="room">
-      <h2>In the room now</h2>
+      <h2>
+        In the room now <span className={styles.live}>{lots.filter((lot) => lot.open).length} live</span>
+      </h2>
       <p>
         <span className="mouse">Move across an object to turn it. Drag its picture to the tray at the bottom, or double-click it, to watch it.</span>
         <span className="touch">Slide across an object to turn it. Tap the eye to watch it.</span>
@@ -115,7 +123,7 @@ function Room({ block, bidding }: { block: string; bidding: ReturnType<typeof us
               key={lot.item}
               lot={lot}
               place={reads && !connected ? "offline" : me && lot.leader === me.paddle ? "leading" : mine.includes(lot.lot) ? "outbid" : undefined}
-              shape={filter ? undefined : lot.item === tall ? "tall" : lot.item === wide ? "wide" : undefined}
+              shape={filter ? undefined : lot.item === tall ? "tall" : wide.includes(lot.item) ? "wide" : undefined}
               people={people[lot.item] ?? 0}
               watched={watching.includes(lot.item)}
               waiting={bidding.waiting === lot.lot}
@@ -146,7 +154,7 @@ export function Home({ block: firstBlock }: { block: LotState }) {
     <>
       <Header>
         {onBlock && <BlockChip ref={chip} lot={onBlock} />}
-        <HomeNav live={lots.filter((lot) => lot.open).length} />
+        <HomeNav />
       </Header>
 
       <main className={page.main}>

@@ -2,7 +2,6 @@
 
 import { ArrowDownIcon, ArrowUpIcon, ClockIcon, EyeIcon, GavelIcon, TagIcon, type Icon } from "@phosphor-icons/react";
 import { motion, useMotionValue, useSpring } from "motion/react";
-import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 import type { LotSummary } from "../lib/messages.ts";
@@ -11,6 +10,7 @@ import { Clock } from "./Clock.tsx";
 import styles from "./ClosingBoard.module.css";
 import { kinds } from "./kinds.ts";
 import { PriceRoll } from "./PriceRoll.tsx";
+import { Picture } from "./Picture.tsx";
 
 const columns: { name: string; icon: Icon; value: (lot: LotSummary) => number }[] = [
   { name: "Time left", icon: ClockIcon, value: (l) => (l.open ? l.endsAt : Infinity) },
@@ -99,7 +99,7 @@ export function ClosingBoard({ lots, watching, onWatch }: Props) {
 
       {pointed && (
         <motion.div className={`paper ${styles.peek}`} style={{ x: followX, y: followY, ["--paper" as string]: `var(--${pointed.kind})` }} aria-hidden="true">
-          <Image src={`/lots/${pointed.item}.webp`} alt="" width={240} height={180} />
+          <Picture src={pointed.picture} alt="" width={240} height={180} />
         </motion.div>
       )}
     </div>

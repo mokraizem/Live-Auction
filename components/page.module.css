@@ -17,23 +17,13 @@
 }
 
 .name {
+  white-space: nowrap;
   margin-right: auto;
   text-decoration: none;
   display: flex;
   align-items: center;
   gap: var(--s2);
   font: 700 17px/22px var(--display);
-}
-
-.me {
-  display: grid;
-  place-items: center;
-  width: var(--hit);
-  height: var(--hit);
-  border-radius: 22px;
-  background: var(--you);
-  color: var(--on-you);
-  font: 800 17px/1 var(--display);
 }
 
 .main {

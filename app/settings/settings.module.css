@@ -1,0 +1,94 @@
+.settings {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--s4);
+}
+
+.settings h1 {
+  grid-column: 1 / -1;
+  font: var(--large-title);
+}
+
+.settings .card {
+  display: grid;
+  align-content: start;
+  gap: var(--s4);
+  padding: var(--s5);
+  border-radius: var(--r-card);
+  background: var(--surface);
+}
+
+.settings .card:nth-of-type(2) {
+  grid-row: 2 / span 2;
+  grid-column: 2;
+}
+
+.settings .card > * {
+  margin: 0;
+}
+
+.settings .card h2 {
+  font: var(--title-2);
+}
+
+.settings form {
+  display: grid;
+  gap: var(--s4);
+}
+
+.photo {
+  display: flex;
+  align-items: center;
+  gap: var(--s5);
+}
+
+.photo > div {
+  display: grid;
+  justify-items: start;
+  gap: var(--s3);
+  color: var(--ink-2);
+}
+
+.photo > div button {
+  color: var(--ink);
+}
+
+.face {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 128px;
+  height: 128px;
+  padding: 0;
+  border: 0;
+  border-radius: 64px;
+  background: var(--you);
+  color: var(--on-you);
+  font: 800 44px/1 var(--display);
+  cursor: pointer;
+  transition: scale 0.2s;
+}
+
+.face[data-over] {
+  outline: 3px dashed var(--ink);
+  outline-offset: 5px;
+  scale: 1.06;
+}
+
+.face span {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: inherit;
+  background: rgb(0 0 0 / 0.55);
+  color: #fff;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.face:is(:hover, :focus-visible, [data-over]) span {
+  opacity: 1;
+}

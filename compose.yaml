@@ -31,12 +31,20 @@ services:
     command: npm run realtime
     environment:
       DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD}@db:5432/auction
+      SITE_URL: http://localhost:8080
+      SMTP_URL: smtp://mail:1025
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3001/healthz"]
       interval: 10s
       start_period: 10s
     depends_on:
       db: { condition: service_healthy }
+      mail: { condition: service_started }
+
+  # Catches every mail the site sends, so none leaves this computer. "dev mail" opens it.
+  mail:
+    image: axllent/mailpit:v1.35.1
+    ports: ["127.0.0.1:8025:8025"]
 
   # Only runs for "dev test", on its own databases. The browser test runs the whole site in here, so both names mean this container.
   test:
@@ -48,8 +56,11 @@ services:
     command: npm test
     environment:
       DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD}@db:5432/postgres
+      SITE_URL: http://localhost:8080
+      SMTP_URL: smtp://mail:1025
     depends_on:
       db: { condition: service_healthy }
+      mail: { condition: service_healthy }
 
   db:
     image: postgres:18-alpine

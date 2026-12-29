@@ -90,7 +90,7 @@ export function PaddleDialog({ bidCents, onDone, onClose }: Props) {
     <dialog ref={dialog} className={styles.dialog} aria-labelledby="pick" onClose={onClose}>
       <form onSubmit={join}>
         <h2 id="pick">Pick your paddle</h2>
-        <p>This is how the room will see you. No account needed.</p>
+        <p>This is how the room will see you. If you win as a guest, you have 5 minutes to sign in, or it goes to the next highest bidder.</p>
 
         <div className={styles.wheel} role="spinbutton" tabIndex={0} aria-label="Paddle number" aria-valuenow={number} aria-valuemin={1} aria-valuemax={LAST} aria-valuetext={isTaken ? `${number}, taken` : `${number}`} onKeyDown={keys}>
           <span className={styles.handle} />

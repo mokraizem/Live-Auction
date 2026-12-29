@@ -68,6 +68,11 @@
   text-align: center;
 }
 
+.panel .signin {
+  background: var(--ink);
+  color: var(--page);
+}
+
 .stamp {
   margin-bottom: var(--s3);
   padding: var(--s2) var(--s5);

@@ -1,8 +1,9 @@
 "use client";
 
+import { SignInIcon } from "@phosphor-icons/react";
 import { AnimatePresence, motion } from "motion/react";
 import { useState, type ReactNode } from "react";
-import type { Bidder } from "../lib/messages.ts";
+import type { Bidder, Winner } from "../lib/messages.ts";
 import { formatCents } from "../lib/money.ts";
 import styles from "./BidPanel.module.css";
 import button from "./button.module.css";
@@ -10,12 +11,13 @@ import { Clock } from "./Clock.tsx";
 import { Paddle } from "./Paddle.tsx";
 import { PriceRoll } from "./PriceRoll.tsx";
 import { Stamp } from "./Stamp.tsx";
+import { useSite } from "./Site.tsx";
 import { Status, type LotStatus } from "./Status.tsx";
 
 const raises = [0, 2, 4]; // steps on top of the least that counts
 
 type Props = {
-  lot: { cents: number; nextCents: number; stepCents: number; bids: (Bidder & { cents: number })[] }; // newest bid first
+  lot: { winner: Winner | null; cents: number; nextCents: number; stepCents: number; bids: (Bidder & { cents: number })[] }; // newest bid first
   status: LotStatus;
   endsAt: number | undefined;
   me: number | undefined; // your paddle, once you have one
@@ -30,8 +32,11 @@ type Props = {
 export function BidPanel({ lot, status, endsAt, me, waiting = false, message, highlighted, onHighlight, onBid, children }: Props) {
   const [raise, setRaise] = useState(0);
   const [typed, setTyped] = useState("");
+  const { openAccount } = useSite();
   const leader = lot.bids[0];
-  const closed = status === "sold" || status === "unsold";
+  const { winner } = lot;
+  const yours = winner !== null && winner.paddle === me;
+  const closed = status === "sold" || status === "unsold" || status === "claim";
 
   const own = /^\d{1,6}$/.test(typed) ? Number(typed) * 100 : 0;
   const tooLow = own > 0 && own < lot.nextCents;
@@ -41,18 +46,33 @@ export function BidPanel({ lot, status, endsAt, me, waiting = false, message, hi
     <div className={styles.panel}>
       <div className={styles.top}>
         <Status status={status} />
-        <Clock endsAt={endsAt} size={26} closed={closed} />
+        <Clock endsAt={endsAt} size={26} closed={closed && status !== "claim"} />
       </div>
       <p className={styles.price}>
         <PriceRoll cents={lot.cents} />
-        {!leader && <small>starting price</small>}
+        {!leader && !closed && <small>starting price</small>}
       </p>
 
       {closed ? (
         <div className={styles.sold}>
-          <Stamp text={leader ? "Sold" : "Not sold"} yours={leader !== undefined && leader.paddle === me} />
-          <h2>{!leader ? "No bids this time" : leader.paddle === me ? "It is yours" : `Sold to paddle ${leader.paddle}`}</h2>
-          {children}
+          {status === "claim" ? (
+            <>
+              <h2>{yours ? "You won. Sign in to keep it" : `Paddle ${winner?.paddle} won`}</h2>
+              <p>{yours ? "When the clock runs out, it goes to the next highest bidder." : "They are a guest and have to sign in before the clock runs out. If they do not, it goes to the next highest bidder."}</p>
+              {yours && (
+                <button type="button" className={`${button.button} ${styles.signin}`} onClick={() => openAccount("signin")}>
+                  <SignInIcon size={20} weight="fill" aria-hidden />
+                  Sign in or register
+                </button>
+              )}
+            </>
+          ) : (
+            <>
+              <Stamp key={winner?.paddle} text={winner ? "Sold" : "Not sold"} yours={yours} />
+              <h2>{yours ? "It is yours" : winner ? `Sold to paddle ${winner.paddle}` : leader ? "Nobody gets it this time" : "No bids this time"}</h2>
+              {children}
+            </>
+          )}
         </div>
       ) : (
         <>

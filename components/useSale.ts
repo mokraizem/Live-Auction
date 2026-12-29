@@ -21,12 +21,12 @@ export function useSale(first: LotState, { bid, waiting, problemWith }: ReturnTy
     return () => clearTimeout(timer);
   }, []);
 
-  const leader = lot.bids[0];
-  const endsAt = lot.endsAt - offset;
+  const leader = lot.open ? lot.bids[0] : (lot.winner ?? undefined);
+  const endsAt = (lot.claimUntil ?? lot.endsAt) - offset;
   const left = useSecondsLeft(endsAt);
 
   const status: LotStatus = !lot.open
-    ? leader ? "sold" : "unsold"
+    ? lot.claimUntil ? "claim" : leader ? "sold" : "unsold"
     : !connected && begun ? "offline"
     : me && leader?.paddle === me.paddle ? "leading"
     : me && lot.bids.some((b) => b.paddle === me.paddle) ? "outbid"

@@ -2,7 +2,7 @@
 setlocal
 cd /d "%~dp0"
 
-for %%c in (up start down restart status logs test db reset) do if /i "%~1"=="%%c" goto ready
+for %%c in (up start down restart status logs test db admin mail reset) do if /i "%~1"=="%%c" goto ready
 goto help
 
 :ready
@@ -25,7 +25,7 @@ docker compose up --build --detach --wait
 if errorlevel 1 exit /b 1
 call :startsync
 echo.
-echo Live Auction is running at http://localhost:8080
+echo Going Twice is running at http://localhost:8080
 exit /b 0
 
 :down
@@ -55,8 +55,21 @@ exit /b
 docker compose exec db psql -U postgres auction
 exit /b
 
+:admin
+if "%~2"=="" (
+  echo Usage: dev admin EMAIL
+  echo Register on the site with that email first.
+  exit /b 1
+)
+docker compose exec realtime node realtime/make-admin.ts "%~2"
+exit /b
+
+:mail
+start "" http://localhost:8025
+exit /b 0
+
 :reset
-echo This deletes the database: every guest, lot and bid.
+echo This deletes the database: every account, lot, bid and picture.
 set "answer="
 set /p "answer=Type DELETE to continue: "
 if not "%answer%"=="DELETE" (
@@ -92,6 +105,8 @@ echo   status    Show what is running.
 echo   logs      Follow the output. Add a name for one service: dev logs web
 echo   test      Run the checks.
 echo   db        Open a database prompt. Type \q to leave.
+echo   admin     Make an account an admin: dev admin you@example.com
+echo   mail      Open the mails the site has sent. None leaves this computer.
 echo   reset     Remove the containers AND the data. Asks first.
 if "%~1"=="" exit /b 0
 exit /b 1

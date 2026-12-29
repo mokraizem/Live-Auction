@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowFatLinesUpIcon, GavelIcon, HourglassMediumIcon, TrophyIcon, XIcon } from "@phosphor-icons/react";
+import { ArrowFatLinesUpIcon, ClockCountdownIcon, GavelIcon, HourglassMediumIcon, TrophyIcon, XIcon } from "@phosphor-icons/react";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -11,7 +11,7 @@ import { useSaleroom } from "./Saleroom.tsx";
 import type { useBoard } from "./useLot.ts";
 import styles from "./WatchTray.module.css";
 
-const icons = { outbid: ArrowFatLinesUpIcon, closing: HourglassMediumIcon, won: TrophyIcon, sold: GavelIcon };
+const icons = { outbid: ArrowFatLinesUpIcon, closing: HourglassMediumIcon, won: TrophyIcon, sold: GavelIcon, late: ClockCountdownIcon };
 const SHOWN = 3;
 const STAYS = 9000; // ms
 const SHORT = 60_000; // "closing" comes this long before the end
@@ -21,8 +21,8 @@ type News = { about: keyof typeof icons; item: string; title: string; kind: LotS
 type Notice = News & { id: string };
 
 /** Tells you what happened to lots you watch or bid on, unless you are looking at that lot. */
-export function useNotices({ lots, mine }: ReturnType<typeof useBoard>, watched: LotSummary[]) {
-  const { socket, me } = useSaleroom();
+export function useNotices({ lots, mine, claims }: ReturnType<typeof useBoard>, watched: LotSummary[]) {
+  const { socket, me, account } = useSaleroom();
   const path = usePathname();
   const [notices, setNotices] = useState<Notice[]>([]);
   const told = useRef(new Set<string>());
@@ -43,9 +43,9 @@ export function useNotices({ lots, mine }: ReturnType<typeof useBoard>, watched:
       const lot = now.current.lots.find((l) => l.item === item);
       if (lot) now.current.tell({ about: "outbid", item, title: lot.title, kind: lot.kind, text: `You were outbid. It is at ${formatCents(cents)}.` });
     };
-    const sold: ServerEvents["board:sold"] = ({ lot, item, title, kind, bids }) => {
+    const sold: ServerEvents["board:sold"] = ({ lot, item, title, kind, winner }) => {
       const { me, mine, watched, tell } = now.current;
-      const { paddle, cents } = bids[0]!;
+      const { paddle, cents } = winner;
       if (paddle === me?.paddle) tell({ about: "won", item, title, kind, text: `It is yours for ${formatCents(cents)}.` });
       else if (mine.includes(lot) || watched.some((l) => l.item === item)) tell({ about: "sold", item, title, kind, text: `Sold to paddle ${paddle} for ${formatCents(cents)}.` });
     };
@@ -54,6 +54,14 @@ export function useNotices({ lots, mine }: ReturnType<typeof useBoard>, watched:
       socket.off("you:outbid", outbid).off("board:sold", sold);
     };
   }, [socket]);
+
+  // What a guest won and is gone from the list was not signed in for in time, unless they have an account now.
+  const held = useRef(claims);
+  useEffect(() => {
+    const lost = held.current.filter((c) => !claims.some((now) => now.lot === c.lot));
+    held.current = claims;
+    if (account === null) lost.filter((c) => c.until <= Date.now() + 2000).forEach(({ item, title, kind }) => now.current.tell({ about: "late", item, title, kind, text: "You did not sign in in time, so it went to the next bidder." }));
+  }, [claims, account]);
 
   // A late bid can move the close, so the timers follow it. Each sale is announced once.
   const closes = watched.filter((l) => l.open).map((l) => `${l.lot} ${l.endsAt}`).join();

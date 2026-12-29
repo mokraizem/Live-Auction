@@ -1,5 +1,5 @@
 /** Lets each key through `perSecond` times a second on average, and up to `burst` at once. */
-// shortcut: counted in memory, so it holds for one server process; move it to a shared store when there are two.
+// shortcut: counted in memory, so each server counts for itself; move it to a shared store when there are many.
 export class Limit {
   #seen = new Map<string, { left: number; at: number }>();
   #perSecond: number;

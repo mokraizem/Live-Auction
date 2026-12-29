@@ -97,9 +97,9 @@ test("a lot that ends while the server is down is closed when it is back, and is
   expect((await room.lot("car")).open).toBe(true);
   await start();
   await vi.waitFor(async () => expect((await room.lot("car")).open).toBe(false), 3000);
-  expect((await room.lot("car")).price_cents).toBe(6000);
+  expect(await room.lot("car")).toMatchObject({ price_cents: 6000, settled_at: null }); // a guest won, and has five minutes
 
-  await endsIn(lot.id, -30);
+  await room.sql`update lots set claim_until = null, settled_at = clock_timestamp() - interval '30 seconds' where id = ${lot.id}`;
   await vi.waitFor(async () => expect(await room.lot("car")).toMatchObject({ open: true, price_cents: null }), 3000);
   expect((await room.lot("car")).id).not.toBe(lot.id);
 }, 10_000);
@@ -111,6 +111,6 @@ test("the room hears a lot close, with its winner", async () => {
   await bid(winner, joined.state.lot, 6000);
   const closed = next(watcher, "lot:closed");
   await endsIn(joined.state.lot, 0.1);
-  expect(await closed).toMatchObject({ item: "car", winner: { name: "Guest 502", paddle: 502, cents: 6000 } });
+  expect(await closed).toMatchObject({ item: "car", winner: { name: "Guest 502", paddle: 502, cents: 6000 }, claimUntil: expect.any(Number) });
   expect(await bid(watcher, joined.state.lot, 7000)).toEqual({ ok: false, reason: "closed" });
 });

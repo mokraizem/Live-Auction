@@ -1,0 +1,22 @@
+.viewer {
+  position: relative;
+  overflow: clip;
+  min-height: 420px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+}
+
+.viewer[aria-pressed="true"] {
+  cursor: zoom-out;
+}
+
+.viewer img {
+  position: absolute;
+  inset: 24px 24px 96px;
+  width: calc(100% - 48px);
+  height: calc(100% - 120px);
+  object-fit: contain;
+  transition: scale 0.3s;
+}

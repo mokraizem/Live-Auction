@@ -1,0 +1,95 @@
+.shelf {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--s6) var(--s5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stand {
+  position: relative;
+  display: flex;
+  height: 260px;
+  border-radius: var(--r-card);
+  overflow: hidden;
+}
+
+.stand strong {
+  position: absolute;
+  top: var(--s4);
+  left: var(--s4);
+  font: 700 22px/28px var(--display);
+  pointer-events: none;
+}
+
+.shelf h2 {
+  margin-top: var(--s3);
+  font: var(--headline);
+}
+
+.shelf a:not(:hover) {
+  text-decoration: none;
+}
+
+.shelf li > p {
+  color: var(--ink-2);
+  font: var(--subhead);
+}
+
+.empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s3);
+  min-height: 220px;
+  border-radius: var(--r-card);
+  background: var(--surface);
+  font: var(--headline);
+  text-decoration: none;
+}
+
+.empty svg:last-child {
+  transition: translate 0.15s;
+}
+
+.empty:hover svg:last-child {
+  translate: 4px;
+}
+
+.running {
+  display: grid;
+  margin: 0;
+  padding: var(--pad);
+  border-radius: var(--r-card);
+  background: var(--surface);
+  list-style: none;
+}
+
+.running a {
+  display: grid;
+  grid-template-columns: 64px 1fr 190px 110px 90px;
+  align-items: center;
+  gap: var(--s4);
+  padding: var(--s2);
+  border-radius: 16px;
+  text-decoration: none;
+}
+
+.running a:hover {
+  background: var(--fill);
+}
+
+.running a > :first-child {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  height: 52px;
+  border-radius: 12px;
+}
+
+.running img {
+  width: 64px;
+  height: 48px;
+  object-fit: contain;
+}

@@ -1,0 +1,51 @@
+.dialog {
+  width: min(480px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: var(--s5);
+  border: 0;
+  border-radius: var(--r-panel);
+  background: var(--surface);
+  color: var(--ink);
+  pointer-events: auto; /* the dock lets clicks through, and a dialog may be opened from it */
+}
+
+.wide {
+  width: min(600px, calc(100vw - 24px));
+}
+
+.dialog::backdrop {
+  background: rgb(0 0 0 / 0.35);
+  backdrop-filter: blur(14px);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .dialog::backdrop {
+    background: rgb(0 0 0 / 0.8);
+    backdrop-filter: none;
+  }
+}
+
+.dialog h2 {
+  font: var(--title-1);
+}
+
+.stack,
+.dialog form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s3);
+}
+
+.stack > p {
+  color: var(--ink-2);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+
+.row > * {
+  flex: 1;
+}

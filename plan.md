@@ -1,6 +1,8 @@
-# Live Auction: plan
+# Going Twice: plan
 
-Last updated: 2026-12-28. Status: **steps 0 to 8 are built. Next: step 9, launch.**
+("Live Auction" is the name of the folder and the repo.)
+
+Last updated: 2026-12-28. Status: **everything is built. What is left is going online: database, repo and mail account in Vercel, then the push.**
 
 A real-time auction site where many people bid on the same object at once. Everyone sees the same price and the same clock, and the server decides who won. It is a portfolio piece, so it uses play money, a guest can bid within seconds, and the hard parts are visible to a visitor, not hidden in the code.
 
@@ -29,6 +31,8 @@ Folder: `E:\Calude Work\Live Auction`. Repo: https://github.com/mokraizem/Live-A
 **In the first version**
 
 - Join as a guest: pick a name, get a paddle number, bid. No email or password.
+- Accounts: register, sign in, a page with what you won, settings, a photo. Asked for by Mohammed on 2026-12-28.
+- Two roles. Customers bid, chat and see their own items. Admins run the site: lots, people, chat.
 - Live lots with a shared price, countdown, bid history and viewer count.
 - Demo bidders, always labelled "demo", so a lone visitor still sees a live room.
 - A watch tray: drag lots in, get told when you are outbid or time is short.
@@ -39,7 +43,7 @@ Folder: `E:\Calude Work\Live Auction`. Repo: https://github.com/mokraizem/Live-A
 
 **Left out until you ask for it**
 
-Real payments, email accounts, selling your own items, an admin panel, automatic max bids, several languages.
+Real payments, customers selling their own items, automatic max bids, several languages, checking an email address when someone registers, changing the email of an account.
 
 **What is sold:** old objects: a camera, a radio, lamps, a toy car, a pilot's helmet. Seven lots, each rendered from a free 3D model, so every one can be turned around. Credited on each lot page and in `public/lots/CREDITS.md`.
 
@@ -59,6 +63,7 @@ Versions are the current releases checked on 2026-12-27. They get pinned exactly
 | Database | PostgreSQL 18 | Row locks are what make bidding correct. |
 | Database access | `postgres` 4.4.0 with plain SQL files | The locking query is the heart of the project, so it should be readable, not hidden in an ORM. |
 | Input checks | Zod 4.6.7 | Every socket message is validated on the server. |
+| Mail | nodemailer 11.4.1 | Sends the password links through any mail account (SMTP), so no mail service has to be chosen now. On the PC, Mailpit catches them. |
 | Tests | Vitest 5.1.2, playwright-core 1.66.1, axe-core 4.14.1 | Vitest runs everything against real Postgres. Playwright drives a real browser through the built site: two visitors bidding against each other, phone width, accessibility. |
 | Entry point | Caddy | Puts the site and the socket on one address, so login cookies work without cross-origin setup. |
 | Runtime | Node 26 LTS, in Docker | |
@@ -67,7 +72,9 @@ Versions are the current releases checked on 2026-12-27. They get pinned exactly
 
 **Considered and not used**
 
-- **Redis:** needed only with more than one socket server. One is enough here. Socket.IO has an adapter for it if that changes.
+- **Redis:** Vercel may run more than one socket server, and they have to talk. PostgreSQL can carry that (LISTEN and NOTIFY), so there is no second store to run.
+- **Vercel Blob for pictures:** they are at most 2 MB and few, so they live in the database. That works the same on the PC.
+- **A login service:** sessions were already here, and Node has Argon2id built in.
 - **React Three Fiber:** there is one 3D viewer component. Plain Three.js does it with one less dependency.
 - **Tailwind, component kits:** their defaults are a large part of why sites look alike.
 
@@ -77,13 +84,16 @@ Versions are the current releases checked on 2026-12-27. They get pinned exactly
 app/            Next.js pages and sections
 app/lots/[item]/ the lot page
 app/Home.tsx    the home page, with its footer and navigation beside it
-app/design/     colors, type and corners on one page
+app/admin/      overview, lots, people, chat
+app/items, settings, password   the pages of an account
 components/     shared UI; Saleroom.tsx holds the one socket, useLot.ts the live state
-realtime/       Socket.IO server, auction closer, demo bidders
+realtime/       Socket.IO server, auction closer, demo bidders, accounts, mail; cluster.ts joins several servers
 lib/            message shapes used by both sides, first page data
 db/             numbered .sql migrations and seed lots
 public/         lots/ (pictures, credits) and models/ (3D)
 tests/          Vitest, with Playwright in browser.test.ts
+docs/           the recording in the README
+Dockerfile.realtime  vercel.json   for Vercel
 Dockerfile  compose.yaml  Caddyfile  dev.bat  plan.md
 ```
 
@@ -235,9 +245,9 @@ Everything done by dragging or double-clicking also has a button or a key: arrow
 
 | # | Section | What it shows | Mouse | Library |
 |---|---|---|---|---|
-| 1 | **Header** (glass capsule) | Logo, live lot count, your paddle | Hover slides a highlight between items. Click opens. | Motion |
+| 1 | **Header** (glass capsule) | Logo, Sign in and Register, or your paddle or photo with a menu | Hover slides a highlight between items. Click opens. | Motion |
 | 2 | **On the block** (hero) | The lot closing soonest: object, price, clock. No slogan. | Drag turns the object and lets it coast. Hover a part to name it, click it to go there. Double click zooms in, again to reset. A row of numbered paddles is the room: whoever leads has theirs up. Hover one for the name. | Three.js, GSAP for the hand-off on scroll |
-| 3 | **In the room now** | Live lots as cards of different sizes on their colored papers. Each says how many people are in its room, and that button opens its chat. | Move across an object to turn it. Filter by kind. Drag a card into the tray, or double click its picture. Bid from the card. | Motion |
+| 3 | **In the room now** | How many are live, and live lots as cards of different sizes on their colored papers. Each says how many people are in its room, and that button opens its chat. | Move across an object to turn it. Filter by kind. Drag a card into the tray, or double click its picture. Bid from the card. | Motion |
 | 4 | **Closing board** | All lots as a dense list, soonest first, like a departures board | Click a column to sort. Hover shows the photo at the cursor. The eye puts a row in the tray. Rows move as clocks extend. | Motion for rows, Anime.js for digits |
 | 5 | **Two bids, one instant** | How the server picks a winner when bids collide | Drag two bids along a time line, then release to see which is accepted and why. Four cases to pick from. Double click resets. Scroll walks through them, until you try something yourself. | GSAP |
 | 6 | **Just sold** | Recent results with their price climb | Move along the line to replay the bids. Click for the full history. Double click plays it back. | Anime.js |
@@ -262,6 +272,19 @@ An address names the object, not one sale of it, so a link keeps working when th
 
 In a narrow window, price and bid button stay in a glass bar at the bottom.
 
+### Account pages
+
+| Page | What it shows | Mouse |
+|---|---|---|
+| **Your items** `/items` | Everything you won, on its paper, with price and date | Move across an object to turn it |
+| **Settings** `/settings` | Photo, name, email, password link, sign out | Click the photo or drop a picture on it |
+| **Admin** `/admin` | Numbers, sales per hour, lots on sale now | Point at an hour. Stop asks once more before it stops |
+| **Admin, lots** | Every object, on or off sale | Switch, double click a row to change it, drop a picture into the form |
+| **Admin, people** | Everyone, with their items and bids | Search, open a person, block |
+| **Admin, chat** | The latest messages of all rooms | Remove a message, block its writer |
+
+The admin pages look like a workplace: a fixed list on the left and dense rows, not big pictures. Same colors, corners and type.
+
 ### Watch tray (glass, at the bottom of every page)
 
 Drop a lot in it, drag to reorder, the cross removes, click goes to the lot. Motion.
@@ -281,6 +304,10 @@ They rise from the watch tray on every page: outbid, one minute left, sold, won.
 ### Join
 
 Opens the first time you bid, not on arrival. Type a name, and click or drag the number wheel to choose a free paddle number. Motion.
+
+### The notice for guests, and winning
+
+Opening a lot without an account blurs the page and says: sign in first, or go in as a guest and have 5 minutes to sign in if you win. Three paddles play it out. It comes once per lot and visit. A guest who wins gets the clock, and who is next at what price. The clock follows them to every page.
 
 ### States every screen needs
 
@@ -303,6 +330,8 @@ Loading, empty, reconnecting (last known price, marked as old, bidding disabled)
 
 **Closing.** Once a second, the server closes lots that are past their time (`FOR UPDATE SKIP LOCKED`). The end time lives in the database, not in a timer in memory, so a restart loses nothing.
 
+**Winning without an account.** An account that wins has it at once. A guest gets 5 minutes to sign in or register. After that the lot goes to the next highest bidder at that bidder's own highest bid: a guest again gets 5 minutes, an account or a demo bidder has it for good. Anyone blocked is passed over. If nobody is left, nobody gets it and it is sold again. The next sale of an object waits until this is settled.
+
 **Late bids.** A bid in the last 15 seconds moves the close to 15 seconds after that bid. Demo lots last 5 to 10 minutes, then return, so there is always something live.
 
 **Clocks.** The server sends its own time along with the end time. The browser works out the difference and counts down from that, so a wrong PC clock does not matter.
@@ -321,13 +350,23 @@ Loading, empty, reconnecting (last known price, marked as old, bidding disabled)
 | `chat:join` (answered with the last 60 messages), `chat:leave` | `chat:message` |
 | `chat:send` (message id, item, text, what it answers), `chat:react` | `chat:reactions` (the paddles behind each reaction) |
 | `clock:read` | `you:outbid`, only to the person outbid |
+| `me:rename`, `me:items` | `you:claims`, only to a guest who won and still has to sign in |
+| `admin:…` (overview, items, save, sale, people, person, block, chat, remove), refused to anyone else | `board:all` (a lot was added or taken off), `chat:removed` |
+
+Signing in, passwords and pictures go over plain HTTPS (`/account/…`), because a socket cannot set the cookie.
+
+**More than one server.** Vercel may run several, and stops them when nobody is here. Rooms span all of them through the database. Once a second one of them, whoever is first, closes and opens lots for all. A server that wakes up first settles what ended while it slept. A connection lasts at most 5 minutes there, then the page reconnects by itself. A tab hidden for 10 minutes lets go of its connection.
 
 **Chat.** One per item, so it goes on when the item is sold again. Kept for a day. Up to 280 letters, shown as plain text.
 
-**Tables** (`db/001_tables.sql`, `db/003_chat.sql`)
+**Tables** (`db/`)
 
-- `guests`: one per browser session. Hash of the secret, expiry, name, paddle number.
-- `items`: the seven objects, with start price, step and how long a sale runs.
+- `guests`: one per person, with or without an account. Name, paddle number, and for accounts email, password hash and role.
+- `sessions`: one per browser. Hash of the secret, expiry.
+- `password_links`: hash of the mailed secret, for 30 minutes.
+- `pictures`: profile photos and pictures of added lots.
+- `relay`, `beat`: how several servers work as one.
+- `items`: the objects, with start price, step and how long a sale runs.
 - `lots`: one row per sale of an item. Price, leader, close, version.
 - `bids`: id (made by the browser, unique), lot, guest, name and paddle as the room saw them, amount, time.
 - `messages` and `reactions`: the chat. The name and paddle come from the session, never from the message.
@@ -350,7 +389,16 @@ There is no such thing as an unauthenticated socket here. No system can be prove
 8. **Limits.** 5 chat messages at once, then one every 2 seconds. 5 bids and 20 messages per second per guest, 5 sockets per guest, and per address 60 new sockets and 12 new sessions a minute. A flood or a message our pages never send ends the connection.
 9. **Ending a session** disconnects all its sockets at once.
 
-All nine are in place. `tests/security.test.ts` and `tests/chat.test.ts` try to break each one, except rule 5: encryption needs the real address, so it is set up and checked in step 9. The secure-only cookie switches on by itself in production.
+10. **Passwords** are kept as Argon2id hashes. Guessing is slowed down per address and per account. A wrong email and a wrong password get the same answer.
+11. **Changing a password** needs the link sent by mail. It works once, for 30 minutes, and signs every browser out. Its secret stands behind the `#`, so it is in no log.
+12. **Admins** are made only by someone with access to the database, never through the site. Every admin action checks the role again. Admins cannot be blocked.
+13. **Pictures** are checked by their content, limited in size, and served so that a browser can only show them.
+14. **Frames:** no other site can put this one in a frame.
+15. **The database** answers only our own server. Neon can also serve tables over the web, so every table has row security on, which hides all rows from any other role.
+
+`tests/security.test.ts`, `chat`, `accounts`, `admin` and `servers` try to break them. Rule 5 was checked on 2026-12-28 with the production build over HTTPS here, and with a small trial on Vercel.
+
+**Known limits.** Each server counts limits for itself. A blocked guest can come back as a new guest by clearing their cookies; a blocked account cannot. An email address is not checked when someone registers, so a typo means no password link.
 
 **Demo bidders** (`realtime/demo.ts`) are five guests whose names end in "(demo)", which visitors cannot type. Three sit at each object. They use the same bid function as people, and each stops at a private limit, 15 to 60 percent over the start price. They answer a person within seconds, bid less when three or more real people are in the room, never write in the chat, and are not counted as people. Sales older than a week are deleted, since demo bidders keep making new ones.
 
@@ -365,16 +413,17 @@ Only Docker Desktop is needed on the PC. No Node, no npm, no Postgres.
 | `caddy` | http://localhost:8080. Sends `/socket.io` to `realtime`, the rest to `web`. |
 | `web` | Next.js |
 | `realtime` | Socket.IO, auction closing, demo bidders |
+| `mail` | Mailpit, http://localhost:8025. Catches every mail, so none leaves the PC. |
 | `db` | `postgres:18-alpine` with a named volume. Not reachable from outside Docker. |
 | `test` | Vitest, on databases of its own. Runs only when asked. It builds the site and runs all of it inside this one container, behind the same Caddyfile, for the browser test. It has its own image, with Caddy and a small Chromium, about 860 MB, downloaded the first time. |
 
 The realtime server applies new files from `db/` when it starts, so no separate service is needed for that.
 
-- One `Dockerfile`, shared by both app services. The production stage is added in step 9.
+- One `Dockerfile`, shared by both app services. `Dockerfile.realtime` is the small one Vercel builds for the socket server.
 - `docker compose up --watch` copies edits into the containers. The files then change inside Linux, so Next.js and Node notice without polling.
 - The site is reachable only from this PC (`127.0.0.1`).
 - `node_modules` stays inside the image and never appears on `E:`.
-- Production containers run as a non-root user and have health checks.
+- Containers run as a non-root user.
 - Secrets live in `.env`, which is not committed. `.env.example` is.
 
 `dev.bat` wraps the commands, run from the project folder (in PowerShell, `.\dev up`):
@@ -388,6 +437,8 @@ The realtime server applies new files from `db/` when it starts, so no separate 
 | `dev status`, `dev logs` | See what is running, follow the output. |
 | `dev test` | Run the checks: types, production build, bidding, security, and a browser visiting the site. |
 | `dev db` | Open a database prompt. |
+| `dev admin EMAIL` | Make an account an admin. |
+| `dev mail` | Open the mails the site sent. |
 | `dev reset` | Also delete the data. Asks first. |
 
 ---
@@ -405,7 +456,9 @@ Each step ends with something you can open or run, the git commands, and an upda
 - [x] **6. Demo bidders, the watch tray on every page with notices, results page.** Phones show the same page as a PC, shrunk to fit.
 - [x] **7. Motion.** Lenis, GSAP scenes, the remaining Anime.js details, reduced motion. (The 3D viewer and rolling digits came forward to step 2.)
 - [x] **8. Checks.** Speed targets, keyboard and screen reader, Firefox and Safari's engine, the slop checklist. Browser tests are part of `dev test`. Not checked: a real phone, a real Safari, a person using a screen reader, and 3D in Firefox (no graphics card where it was tested).
-- [ ] **9. Launch.** Take out the test page `/design`. A way to remove chat messages and block a guest, before strangers can write. Production images, hosting, README with a short recording for the portfolio.
+- [x] **9. Accounts, roles, name.** Register and sign in, the notice and the 5 minutes for guests, your items, settings, photos, password by mail, admin area with chat moderation and blocking. Name: Going Twice. Icon: two raised paddles.
+- [x] **10. Production.** Test page removed, several socket servers as one, Vercel files, checked over HTTPS, README with a recording.
+- [ ] **11. Online.** Neon database and repo connected in Vercel, mail account set, pushed. Then: check the live site, make the first admin.
 
 Motion is used from step 4, since the paddle needs it. The heavier scroll work waits until the site is good without it.
 
@@ -415,7 +468,8 @@ Motion is used from step 4, since the paddle needs it. The heavier scroll work w
 
 | Point | Current assumption | When it is settled |
 |---|---|---|
-| Hosting | Somewhere that runs Docker containers continuously | Step 9 |
+| Hosting | Vercel, free Hobby plan, project `mokraizem-auction`, in Washington (`iad1`) next to the database. Free limits: when they run out the site pauses, it does not cost money. | Step 11 |
+| Mail | Any SMTP account, such as Gmail with an app password. Without one the site works, but nobody can get a password link. | Step 11 |
 
 ---
 
@@ -426,5 +480,7 @@ Motion is used from step 4, since the paddle needs it. The heavier scroll work w
 **Animation:** [Anime.js](https://animejs.com/) and its [changelog](https://animejs.com/changelog) · [Motion](https://motion.dev/) and its [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md) · [GSAP](https://gsap.com/) and its [licence](https://gsap.com/standard-license) · [Lenis](https://lenis.dev/) and its [README](https://github.com/darkroomengineering/lenis) · [Three.js](https://threejs.org/) and its [WebGPU page](https://threejs.org/manual/pages/webgpurenderer.html)
 
 **AI slop:** [Merriam-Webster's word of the year, PBS](https://www.pbs.org/newshour/nation/merriam-websters-word-of-the-year-for-2025-is-ais-slop) · [Signs of AI slop in UI design](https://supercharge.design/blog/60-signs-of-ai-slop-in-ui-design) · [Refero's anti-slop list](https://raw.githubusercontent.com/referodesign/refero_skill/f78b4eccf112d7a179b92afeafdd7e8684560ac2/references/anti-ai-slop.md)
+
+**Vercel:** [WebSockets](https://vercel.com/docs/functions/websockets) · [Services](https://vercel.com/docs/services) · [Containers](https://vercel.com/docs/functions/runtimes/container)
 
 **Stack:** [Socket.IO with Next.js](https://socket.io/how-to/use-with-nextjs) · [Next.js in Docker](https://docs.docker.com/guides/nextjs/develop) · [Next.js `useTypeScriptCli`](https://nextjs.org/docs/app/api-reference/config/next-config-js/useTypeScriptCli) · [Auction bidding on Postgres](https://encore.dev/articles/marketplace-auction-bidding-backend)

@@ -1,0 +1,12 @@
+# The socket server as Vercel runs it. vercel.json points here; on the PC, compose.yaml uses Dockerfile.
+FROM node:26-alpine
+WORKDIR /app
+COPY package.json package-lock.json ./
+# The packages of the pages are not needed here, and a small image starts sooner.
+RUN npm ci --omit=dev && rm -rf node_modules/next node_modules/@next node_modules/@img node_modules/@phosphor-icons node_modules/three node_modules/gsap node_modules/animejs node_modules/motion node_modules/framer-motion && npm cache clean --force
+COPY realtime ./realtime
+COPY lib ./lib
+COPY db ./db
+ENV NODE_ENV=production
+USER node
+CMD ["node", "realtime/main.ts"]

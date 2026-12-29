@@ -113,6 +113,7 @@ test("the chat, the board and the sold list never contain a guest id", async () 
   await two.emitWithAck("chat:react", { id, reaction: "wow", on: true });
   const lot = await room.lot("radio");
   await bid(two, lot.id, lot.price_cents ? lot.price_cents + lot.step_cents : lot.start_cents);
+  await room.sql`update guests set expires_at = 'infinity' where paddle = 72`; // someone who stays, so the sale is final at once
   await room.sql`update lots set ends_at = now() where id = ${lot.id}`;
   await vi.waitFor(() => {
     for (const event of ["chat:message", "chat:reactions", "board:sold"]) expect(JSON.stringify(heard)).toContain(event);

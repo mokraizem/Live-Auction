@@ -20,6 +20,7 @@ export async function openSaleroom(name: string, options?: { demo?: boolean; por
   const origin = `http://localhost:${port}`;
   const clients: Client[] = [];
   let address = 0;
+  let members = 600;
 
   const room = {
     sql,
@@ -54,6 +55,31 @@ export async function openSaleroom(name: string, options?: { demo?: boolean; por
       return Object.assign(client, { cookie });
     },
 
+    /** A call to /account, from an address of its own. */
+    account: (path: string, body: object | Buffer, cookie = "", method = Buffer.isBuffer(body) ? "PUT" : "POST", headers: Record<string, string> = {}) =>
+      fetch(`${origin}/account/${path}`, {
+        method,
+        headers: { origin, cookie, "x-forwarded-for": `10.2.${address >> 8}.${address++ & 255}`, ...headers },
+        body: Buffer.isBuffer(body) ? new Uint8Array(body) : JSON.stringify(body),
+      }),
+
+    /** A new account, signed in. */
+    async member(name: string, cookie = "") {
+      const res = await room.account("register", { email: `${name}@example.com`, name, password: "correct horse" }, cookie);
+      if (res.status !== 201) throw new Error(await res.text());
+      // The random number it got may be one a test gives to a guest later, so it gets one that no test uses.
+      if (!cookie) await sql`update guests set paddle = ${++members} where email = lower(${`${name}@example.com`})`;
+      const client = await room.socket({ cookie: cookieOf(res) });
+      const [{ id, paddle }] = (await sql`select id, paddle from guests where email = lower(${`${name}@example.com`})`) as unknown as [{ id: string; paddle: number }];
+      return Object.assign(client, { cookie: cookieOf(res), person: id, paddle });
+    },
+
+    async admin(name: string) {
+      const member = await room.member(name);
+      await sql`update guests set role = 'admin' where id = ${member.person}`;
+      return member;
+    },
+
     async lot(item: string) {
       const [lot] = await sql`select lots.*, step_cents, start_cents from lots join items on slug = item where item = ${item} order by id desc limit 1`;
       return lot!;
@@ -76,6 +102,8 @@ export async function openSaleroom(name: string, options?: { demo?: boolean; por
   };
   return room;
 }
+
+export const cookieOf = (res: Response) => res.headers.get("set-cookie")!.split(";")[0]!;
 
 export const bid = (client: Client, lot: number, cents: number, id: string = randomUUID()): Promise<Reply> =>
   client.timeout(5000).emitWithAck("bid:place", { id, lot, cents });

@@ -10,7 +10,7 @@ const lotOf = cache(readLot); // the title and the page ask for the same lot
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const lot = await lotOf((await params).item);
-  return lot ? { title: `${lot.title}, Live Auction`, description: `${lot.made}. ${lot.condition}. Bid live with play money.` } : {};
+  return lot ? { title: `${lot.title}, Going Twice`, description: `${lot.made}. ${lot.condition}. Bid live with play money.` } : {};
 }
 
 export default async function Page({ params }: Props) {

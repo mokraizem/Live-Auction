@@ -16,7 +16,7 @@ test("rule 1: the session cookie is hidden from scripts and other sites, and the
   const cookie = (await room.session()).headers.get("set-cookie")!;
   expect(cookie).toMatch(/; HttpOnly; SameSite=Strict/);
   const secret = cookie.match(/^session=([\w-]{43});/)![1]!;
-  const rows = await room.sql`select encode(secret_hash, 'escape') || encode(secret_hash, 'base64') as kept from guests`;
+  const rows = await room.sql`select encode(secret_hash, 'escape') || encode(secret_hash, 'base64') as kept from sessions`;
   expect(rows.some((r) => r.kept.includes(secret))).toBe(false);
 });
 
@@ -211,4 +211,15 @@ test("the room counts a guest with two windows once, and notices who leaves", as
   one.disconnect();
   two.disconnect();
   await vi.waitFor(() => expect(people!.count).toBe(1));
+});
+
+test("another database role that may read every table still sees no row", async () => {
+  const tables = await room.sql`select tablename from pg_tables where schemaname = current_schema()`;
+  const seen = await room.sql.begin(async (tx) => {
+    await tx`set local role pg_read_all_data`;
+    const counts = await Promise.all(tables.map(async ({ tablename }) => [tablename, (await tx`select count(*)::int as n from ${tx(tablename)}`)[0]!.n]));
+    return Object.fromEntries(counts);
+  });
+  expect(seen).toEqual(Object.fromEntries(tables.map(({ tablename }) => [tablename, 0])));
+  expect(tables.length).toBeGreaterThan(9);
 });

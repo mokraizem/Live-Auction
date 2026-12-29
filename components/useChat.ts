@@ -25,13 +25,14 @@ export function useChat(item: string) {
       timer.current = setTimeout(() => setSaid(undefined), BUBBLE);
     };
     const reacted: ServerEvents["chat:reactions"] = ({ id, reactions }) => setMessages((all) => all.map((m) => (m.id === id ? { ...m, reactions } : m)));
-    socket.on("chat:message", heard).on("chat:reactions", reacted);
+    const removed: ServerEvents["chat:removed"] = ({ id }) => setMessages((all) => all.filter((m) => m.id !== id));
+    socket.on("chat:removed", removed).on("chat:message", heard).on("chat:reactions", reacted);
     socket.emit("chat:join", { item }, (reply) => {
       if (reply.ok) setMessages(reply.messages);
     });
     return () => {
       clearTimeout(timer.current);
-      socket.off("chat:message", heard).off("chat:reactions", reacted);
+      socket.off("chat:removed", removed).off("chat:message", heard).off("chat:reactions", reacted);
       if (socket.connected) socket.emit("chat:leave", { item }, () => {});
     };
   }, [socket, connected, item]);

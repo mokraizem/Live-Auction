@@ -33,7 +33,7 @@ type Props = {
 export function LotCard({ ref, lot, place, shape, people, watched, waiting, problem, onWatch, onBid, onDrag }: Props) {
   const drag = useDragControls();
   const left = useSecondsLeft(lot.endsAt);
-  const status: LotStatus = !lot.open ? (lot.leader ? "sold" : "unsold") : (place ?? (left !== undefined && left <= 60 ? "closing" : "open"));
+  const status: LotStatus = !lot.open ? lot.claimUntil ? "claim" : (lot.leader ? "sold" : "unsold") : (place ?? (left !== undefined && left <= 60 ? "closing" : "open"));
   const { name, icon: Kind } = kinds[lot.kind];
 
   return (
@@ -71,7 +71,7 @@ export function LotCard({ ref, lot, place, shape, people, watched, waiting, prob
           <Kind size={20} weight="fill" aria-hidden />
           {name}
         </span>
-        <TurnOnHover slug={lot.item} alt="" sizes={`(min-width: 1024px) ${shape ? 50 : 25}vw, (min-width: 640px) 50vw, 100vw`} zoom={shape ? zooms[shape] : 1} />
+        <TurnOnHover src={lot.picture} alt="" sizes={`(min-width: 1024px) ${shape ? 50 : 25}vw, (min-width: 640px) 50vw, 100vw`} zoom={shape ? zooms[shape] : 1} />
       </div>
 
       <div className={styles.text}>

@@ -1,0 +1,80 @@
+.rule {
+  padding: var(--s5) var(--s4) var(--s4);
+  border-radius: calc(var(--r-panel) - var(--pad));
+  background: var(--page);
+}
+
+.rule ol {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--s2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rule button {
+  display: grid;
+  justify-items: center;
+  width: 100%;
+  padding: var(--s3) 0 var(--s2);
+  border: 0;
+  border-radius: 20px;
+  background: none;
+  cursor: pointer;
+}
+
+.rule button[aria-pressed="true"] {
+  background: var(--surface);
+}
+
+.paddle {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin-bottom: 26px;
+  border-radius: 32px;
+  background: var(--ink);
+  color: var(--page);
+  font: 800 19px/1 var(--display);
+}
+
+.paddle::after {
+  position: absolute;
+  top: calc(100% - 3px);
+  z-index: -1;
+  width: 10px;
+  height: 24px;
+  border-radius: 0 0 5px 5px;
+  background: inherit;
+  content: "";
+}
+
+.you {
+  background: var(--you);
+  color: var(--on-you);
+}
+
+.rule strong {
+  font: 700 20px/25px var(--display);
+}
+
+.rule small {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ink-2);
+  font: var(--subhead);
+}
+
+.rule button:not([aria-pressed="true"]) small {
+  visibility: hidden;
+}
+
+.rule p {
+  min-height: 66px;
+  margin-top: var(--s3);
+}

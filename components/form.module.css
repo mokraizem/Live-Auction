@@ -1,0 +1,65 @@
+/* Text fields, wherever they are. */
+.field {
+  display: grid;
+  gap: 6px;
+  font: var(--subhead);
+}
+
+.field input,
+.field select,
+.search {
+  width: 100%;
+  min-height: var(--hit);
+  padding: 0 var(--s4);
+  border: 1px solid var(--ink-2);
+  border-radius: 22px;
+  background: var(--surface);
+  color: inherit;
+  font: var(--body);
+}
+
+.field small {
+  color: var(--ink-2);
+  font: var(--footnote);
+}
+
+.field input:read-only {
+  border-color: transparent;
+  background: var(--fill);
+}
+
+/* Said twice, to win from the grey of a paragraph on a page. */
+p.problem.problem {
+  color: var(--outbid);
+  font: var(--subhead);
+}
+
+p.done.done {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--leading);
+  font: var(--subhead);
+}
+
+.problem:empty,
+.done:empty {
+  display: none;
+}
+
+.link {
+  justify-self: start;
+  min-height: var(--hit);
+  padding: 0;
+  border: 0;
+  background: none;
+  font: var(--headline);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.main {
+  background: var(--ink) !important;
+  color: var(--page);
+}

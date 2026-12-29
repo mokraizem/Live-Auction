@@ -1,12 +1,12 @@
 "use client";
 
 import { GavelIcon } from "@phosphor-icons/react";
-import Image from "next/image";
 import { useState } from "react";
 import type { Sale } from "../lib/messages.ts";
 import { formatCents } from "../lib/money.ts";
 import styles from "./JustSold.module.css";
 import { PriceLine } from "./PriceLine.tsx";
+import { Picture } from "./Picture.tsx";
 
 /** The price climb in small, one step per bid. */
 function Climb({ sale }: { sale: Sale }) {
@@ -37,7 +37,7 @@ export function JustSold({ sold, me, long = false }: { sold: Sale[]; me: number 
   }
 
   const Title = long ? "h2" : "h3"; // the results page has no heading of its own above it
-  const winner = (s: Sale) => (s.bids[0]!.paddle === me ? "you" : `${s.bids[0]!.name}, paddle ${s.bids[0]!.paddle}`);
+  const winner = (s: Sale) => (s.winner.paddle === me ? "you" : `${s.winner.name}, paddle ${s.winner.paddle}`);
 
   return (
     <div className={`${styles.sold} ${long ? styles.long : ""}`}>
@@ -46,14 +46,14 @@ export function JustSold({ sold, me, long = false }: { sold: Sale[]; me: number 
           <li key={s.lot}>
             <button type="button" aria-pressed={s === sale} style={{ ["--paper" as string]: `var(--${s.kind})` }} onClick={() => setChosen(s.lot)}>
               <span className={`paper ${styles.picture}`}>
-                <Image src={`/lots/${s.item}.webp`} alt="" width={96} height={72} />
+                <Picture src={s.picture} alt="" width={96} height={72} />
               </span>
               <span className={styles.name}>
                 {s.title}
                 <small>To {winner(s)}</small>
               </span>
               <Climb sale={s} />
-              <strong>{formatCents(s.bids[0]!.cents)}</strong>
+              <strong>{formatCents(s.winner.cents)}</strong>
             </button>
           </li>
         ))}
@@ -61,7 +61,7 @@ export function JustSold({ sold, me, long = false }: { sold: Sale[]; me: number 
       <div className={styles.climb}>
         <Title>{sale.title}</Title>
         <p>
-          Sold to {winner(sale)} for {formatCents(sale.bids[0]!.cents)}. It started at {formatCents(sale.startCents)}.
+          Sold to {winner(sale)} for {formatCents(sale.winner.cents)}. It started at {formatCents(sale.startCents)}.{sale.passed && " Someone bid more as a guest and did not sign in in time."}
         </p>
         <PriceLine key={sale.lot} bids={sale.bids} startCents={sale.startCents} stepCents={sale.stepCents} me={me} highlighted={pointed} onHighlight={setPointed} />
       </div>
