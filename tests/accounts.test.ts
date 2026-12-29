@@ -28,8 +28,10 @@ async function linkSentTo(address: string) {
   const mails = "http://mail:8025/api/v1";
   return vi.waitFor(async () => {
     const { messages } = (await (await fetch(`${mails}/search?query=${encodeURIComponent(`to:${address}`)}`)).json()) as { messages: { ID: string }[] };
-    const { Text } = (await (await fetch(`${mails}/message/${messages[0]!.ID}`)).json()) as { Text: string };
-    return Text.match(/http:\/\/localhost:8080\/password#([\w-]{43})\s/)![1]!;
+    const { Text, HTML } = (await (await fetch(`${mails}/message/${messages[0]!.ID}`)).json()) as { Text: string; HTML: string };
+    const secret = Text.match(/http:\/\/localhost:8080\/password#([\w-]{43})\s/)![1]!;
+    expect(HTML).toContain(`href="http://localhost:8080/password#${secret}" class="button"`);
+    return secret;
   }, 5000);
 }
 
