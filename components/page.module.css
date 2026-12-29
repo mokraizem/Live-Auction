@@ -163,3 +163,18 @@
     margin-left: 150px;
   }
 }
+
+/* Where the header is full: on a phone, and in a window just as wide as the page. */
+@media (max-width: 1343px) {
+  .header {
+    gap: var(--s2);
+  }
+
+  .header nav a {
+    padding-inline: var(--s2);
+  }
+
+  .header button {
+    padding-inline: var(--s3);
+  }
+}

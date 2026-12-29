@@ -85,5 +85,5 @@ test("after a night without visitors, the first one finds the lots open", async 
   await wake();
   other = await startServer(sql, 0);
   const [{ open }] = (await sql`select count(*)::int as open from lots where open`) as unknown as [{ open: number }];
-  expect(open).toBe(4); // of seven: the car is off sale, the helmet was only just sold, and the guest who won the lantern still has their five minutes
+  expect(open).toBe(11); // of fourteen: the car is off sale, the helmet was only just sold, and the guest who won the lantern still has their five minutes
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpRightIcon, DesktopIcon, HardDrivesIcon, ScissorsIcon, WifiHighIcon } from "@phosphor-icons/react";
+import { ArrowUpRightIcon, DesktopIcon, EnvelopeSimpleIcon, GithubLogoIcon, HardDrivesIcon, PhoneIcon, ScissorsIcon, WifiHighIcon } from "@phosphor-icons/react";
 import { animate } from "animejs/animation";
 import { useEffect, useRef, useState } from "react";
 import button from "../components/button.module.css";
@@ -8,6 +8,12 @@ import { objects } from "../components/objects.ts";
 import { useSaleroom } from "../components/Saleroom.tsx";
 import type { LotSummary } from "../lib/messages.ts";
 import styles from "./home.module.css";
+
+const contacts = [
+  { name: "Call", href: "tel:+970593661876", icon: PhoneIcon },
+  { name: "Send an email", href: "mailto:kraizemmo@gmail.com", icon: EnvelopeSimpleIcon },
+  { name: "GitHub profile", href: "https://github.com/mokraizem", icon: GithubLogoIcon },
+];
 
 const AWAY = 6000; // how long "Cut my connection" lasts
 
@@ -97,9 +103,19 @@ export function Footer({ lots, reads }: Props) {
         </ul>
       </section>
 
-      <p className={styles.last}>
-        Play money. Nothing here is for sale. <a href="https://github.com/mokraizem/Live-Auction">See the source code</a>
-      </p>
+      <div className={styles.last}>
+        <p>
+          <strong>© {new Date().getFullYear()} Eng. mokraizem</strong>
+          Play money. Nothing here is for sale. <a href="https://github.com/mokraizem/Live-Auction">See the source code</a>
+        </p>
+        <nav aria-label="Contact Eng. mokraizem">
+          {contacts.map(({ name, href, icon: Icon }) => (
+            <a key={href} href={href} className={`${button.button} ${button.round}`} aria-label={name} title={name}>
+              <Icon size={22} weight="fill" aria-hidden />
+            </a>
+          ))}
+        </nav>
+      </div>
     </footer>
   );
 }

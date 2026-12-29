@@ -39,7 +39,7 @@ test("a restart keeps the same five, and nobody can take their look", async () =
 });
 
 test("the room sees them labelled and apart from the people, and hears their bids", async () => {
-  await vi.waitFor(async () => expect(await room.sql`select from lots`).toHaveLength(7));
+  await vi.waitFor(async () => expect(await room.sql`select from lots`).toHaveLength(14));
   const all = await seatDemos(room.sql);
   const guest = [901, 902, 903, 904, 905, 906].find((paddle) => !all.some((d) => d.paddle === paddle))!;
   const client = await room.guest(guest);

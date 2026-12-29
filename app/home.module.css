@@ -231,8 +231,39 @@
 }
 
 .last {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s4);
   color: var(--ink-2);
   font: var(--subhead);
+}
+
+.last strong {
+  display: block;
+  color: var(--ink);
+  font: var(--headline);
+}
+
+.last nav {
+  display: flex;
+  gap: var(--s2);
+}
+
+.last nav a {
+  color: var(--ink);
+  transition: scale 0.15s, background 0.15s, color 0.15s;
+}
+
+.last nav a:hover svg {
+  translate: none;
+}
+
+.last nav a:hover {
+  scale: 1.1;
+  background: var(--ink);
+  color: var(--page);
 }
 
 @media (min-width: 640px) {

@@ -5,7 +5,7 @@ import { bid, gone, next, openSaleroom } from "./saleroom.ts";
 let room: Awaited<ReturnType<typeof openSaleroom>>;
 beforeAll(async () => {
   room = await openSaleroom("test_security");
-  await vi.waitFor(async () => expect(await room.sql`select from lots`).toHaveLength(7));
+  await vi.waitFor(async () => expect(await room.sql`select from lots`).toHaveLength(14));
 }, 30_000);
 afterAll(() => room.close());
 

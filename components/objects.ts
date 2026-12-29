@@ -1,5 +1,5 @@
 import {
-  AngleIcon, ApertureIcon, ArrowsOutLineHorizontalIcon, BroadcastIcon, CircleIcon, CubeIcon, DiscIcon, EyeglassesIcon, FlowerIcon, HandGrabbingIcon, HeadphonesIcon, LampIcon, LeafIcon, LightbulbIcon, PlayIcon, RulerIcon, SpeakerHighIcon, TagIcon, WarningIcon, WindIcon, WrenchIcon,
+  AngleIcon, ApertureIcon, ArmchairIcon, ArrowsOutLineHorizontalIcon, BroadcastIcon, CheckerboardIcon, CircleIcon, CrownIcon, CubeIcon, DiscIcon, EyeglassesIcon, FeatherIcon, FlowerIcon, HandGrabbingIcon, HeadphonesIcon, LampIcon, LeafIcon, LightbulbIcon, LinkIcon, PlayIcon, RulerIcon, SketchLogoIcon, SpeakerHighIcon, TagIcon, WarningIcon, WindIcon, WrenchIcon,
 } from "@phosphor-icons/react/dist/ssr";
 import type { Icon } from "@phosphor-icons/react";
 import type { View } from "./viewer.ts";
@@ -85,5 +85,72 @@ export const objects: Record<string, Thing> = {
       { name: "Foot", note: "Felt underneath is new.", icon: CubeIcon, point: [-0.1, -0.88, 0.12], view: { az: 0.3, el: 0.4, tall: 0.9, at: [-0.05, -0.75, 0] } },
     ],
     credit: { name: "Lights Punctual Lamp", by: "DGG", licence: "CC BY 4.0, simplified and compressed", url: `${source}LightsPunctualLamp` },
+  },
+  chess: {
+    home: { az: 0.6, el: 0.5, tall: 2.581, at: [0, -0.306, 0] },
+    parts: [
+      { name: "Kings", note: "Glass tops, both crosses still on.", icon: CrownIcon, point: [-0.085, 0.191, 0.634], view: { az: 0.2, el: 0.2, tall: 0.7, at: [-0.05, 0.0, 0.6] } },
+      { name: "Pawns", note: "All sixteen are there. One replaced long ago.", icon: CircleIcon, point: [0.1, -0.028, -0.063], view: { az: 0.9, el: 0.35, tall: 0.7, at: [0.1, -0.1, -0.1] } },
+      { name: "Squares", note: "Two shades of marble, set flush.", icon: CheckerboardIcon, point: [0.151, -0.191, 0.221], view: { az: 0.5, el: 1.0, tall: 1.1, at: [0.1, -0.19, 0.1] } },
+      { name: "Corner", note: "Chipped, and polished smooth again.", icon: WarningIcon, point: [0.96, -0.19, 0.96], view: { az: 0.8, el: 0.5, tall: 0.8, at: [0.8, -0.19, 0.8] } },
+    ],
+    credit: { name: "A Beautiful Game", by: "MaterialX Project and Ed Mackey", licence: "CC BY 4.0, simplified and compressed", url: `${source}ABeautifulGame` },
+  },
+  "wall-lamp": {
+    home: { az: 0.55, el: 0.05, tall: 2.366, at: [0, -0.034, 0] },
+    parts: [
+      { name: "Shade", note: "Brushed copper, one shallow dent.", icon: LampIcon, point: [0.207, -0.297, 0.523], view: { az: 0.5, el: 0.15, tall: 1.2, at: [0, -0.2, 0.2] } },
+      { name: "Bulb", note: "Clear glass with a long filament. Works.", icon: LightbulbIcon, point: [0.099, -0.623, 0.306], view: { az: 0.4, el: -0.15, tall: 0.8, at: [0, -0.5, 0.2] } },
+      { name: "Joint", note: "Tilts and holds. Fresh washer inside.", icon: AngleIcon, point: [0.093, 0.609, 0.248], view: { az: 0.7, el: 0.1, tall: 0.8, at: [0.05, 0.55, 0.1] } },
+      { name: "Wall plate", note: "Two screw holes, screws included.", icon: WrenchIcon, point: [0.208, 0.588, -0.68], view: { az: 0.6, el: 0.1, tall: 1.0, at: [0.05, 0.6, -0.6] } },
+    ],
+    credit: { name: "Anisotropy Barn Lamp", by: "Eric Chadwick", licence: "CC BY 4.0, simplified and compressed", url: `${source}AnisotropyBarnLamp` },
+  },
+  chair: {
+    home: { az: 0.5, el: 0.14, tall: 2.193, at: [0, -0.104, 0] },
+    parts: [
+      { name: "Seat", note: "Springs firm, no sag.", icon: ArmchairIcon, point: [0.235, 0.032, 0.611], view: { az: 0.4, el: 0.5, tall: 1.4, at: [0.1, 0, 0.3] } },
+      { name: "Pattern", note: "Woven, not printed. A little faded on the back.", icon: FlowerIcon, point: [0.147, 0.543, -0.356], view: { az: 0.2, el: 0.1, tall: 0.9, at: [0.1, 0.55, -0.35] } },
+      { name: "Legs", note: "Solid walnut, one glued at the top.", icon: WarningIcon, point: [0.758, -0.535, 0.489], view: { az: 0.9, el: 0.05, tall: 1.2, at: [0.5, -0.5, 0.4] } },
+    ],
+    credit: { name: "Chair Damask Purplegold", by: "Eric Chadwick", licence: "CC BY 4.0, simplified and compressed", url: `${source}ChairDamaskPurplegold` },
+  },
+  "velvet-sofa": {
+    home: { az: 0.35, el: 0.22, tall: 1.829, at: [0, -0.088, 0] },
+    parts: [
+      { name: "Velvet", note: "Brushed one way, no bald patches.", icon: FeatherIcon, point: [-0.39, 0.151, -0.308], view: { az: 0.1, el: 0.25, tall: 0.9, at: [-0.35, 0.1, -0.2] } },
+      { name: "Long end", note: "Room to lie down. A drink was spilled here once.", icon: WarningIcon, point: [-0.729, 0.053, 0.248], view: { az: -0.3, el: 0.35, tall: 0.9, at: [-0.65, 0, 0.15] } },
+      { name: "Legs", note: "Black steel with bright caps, all straight.", icon: WrenchIcon, point: [0.83, -0.197, 0.255], view: { az: 0.6, el: 0, tall: 0.8, at: [0.75, -0.2, 0.2] } },
+    ],
+    credit: { name: "Glam Velvet Sofa", by: "Eric Chadwick", licence: "CC BY 4.0, simplified and compressed", url: `${source}GlamVelvetSofa` },
+  },
+  "leather-sofa": {
+    home: { az: 0.4, el: 0.16, tall: 1.845, at: [0, -0.059, 0] },
+    parts: [
+      { name: "Carving", note: "Cut by hand along the top rail.", icon: LeafIcon, point: [-0.012, 0.353, -0.245], view: { az: 0.1, el: 0.15, tall: 0.7, at: [0, 0.32, -0.24] } },
+      { name: "Cushions", note: "Three seats and five pillows, covers wash.", icon: ArmchairIcon, point: [0.011, -0.069, 0.324], view: { az: 0.2, el: 0.35, tall: 1.0, at: [0, 0, 0.2] } },
+      { name: "Arm", note: "Leather cracked where hands rested.", icon: WarningIcon, point: [0.853, 0.15, 0.31], view: { az: 0.7, el: 0.2, tall: 0.8, at: [0.8, 0.05, 0.25] } },
+      { name: "Feet", note: "Turned wood, one worn lower.", icon: CubeIcon, point: [0.801, -0.37, 0.322], view: { az: 0.6, el: 0, tall: 0.6, at: [0.78, -0.33, 0.3] } },
+    ],
+    credit: { name: "Sheen Wood Leather Sofa", by: "Eric Chadwick and Fran Calvente", licence: "CC BY 4.0, simplified and compressed", url: `${source}SheenWoodLeatherSofa` },
+  },
+  teacup: {
+    home: { az: 0.4, el: 0.3, tall: 1.768, at: [0, -0.051, 0] },
+    parts: [
+      { name: "Rim", note: "Gold line, rubbed thin on one side.", icon: WarningIcon, point: [-0.246, 0.441, -0.581], view: { az: 0.2, el: 0.6, tall: 1.1, at: [0, 0.35, 0] } },
+      { name: "Flowers", note: "Painted by hand in one grey.", icon: FlowerIcon, point: [-0.032, 0.162, 0.633], view: { az: 0.0, el: 0.1, tall: 0.8, at: [0, 0.12, 0.4] } },
+      { name: "Saucer", note: "Matches the cup. No chips.", icon: CircleIcon, point: [-0.734, -0.301, 0.312], view: { az: -0.6, el: 0.6, tall: 1.0, at: [-0.5, -0.3, 0.2] } },
+    ],
+    credit: { name: "Diffuse Transmission Teacup", by: "Poly Haven and Eric Chadwick", licence: "CC0", url: `${source}DiffuseTransmissionTeacup` },
+  },
+  corset: {
+    home: { az: 0.4, el: 0.08, tall: 2.496, at: [0, -0.061, 0] },
+    parts: [
+      { name: "Choker", note: "Blue stone in brass, clasp works.", icon: SketchLogoIcon, point: [0.006, 0.867, 0.152], view: { az: 0.1, el: 0.1, tall: 0.6, at: [0, 0.82, 0.1] } },
+      { name: "Hooks", note: "Four down the front, all original.", icon: WrenchIcon, point: [0.021, 0.056, 0.36], view: { az: 0.05, el: 0.05, tall: 0.9, at: [0, 0.05, 0.2] } },
+      { name: "Side chains", note: "One link was mended.", icon: LinkIcon, point: [0.269, -0.095, 0.155], view: { az: 0.9, el: 0.05, tall: 0.8, at: [0.15, -0.05, 0.1] } },
+      { name: "Stand", note: "Heavy base, turns by hand.", icon: CubeIcon, point: [0.163, -0.927, 0.386], view: { az: 0.4, el: 0.4, tall: 0.9, at: [0, -0.85, 0.1] } },
+    ],
+    credit: { name: "Corset", by: "Microsoft", licence: "CC0", url: `${source}Corset` },
   },
 };

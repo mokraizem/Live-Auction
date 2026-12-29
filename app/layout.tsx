@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
+import { cookies } from "next/headers";
 import type { ReactNode } from "react";
 import { Site } from "../components/Site.tsx";
 import { readLots, readSold } from "../lib/lots.ts";
@@ -20,8 +21,9 @@ export const viewport: Viewport = { width: 1240, initialScale: undefined }; // u
 export default async function RootLayout({ children }: { children: ReactNode }) {
   // If the server is away, the page itself says so.
   const [lots, sold] = await Promise.all([readLots(), readSold()]).catch(() => [[], []]);
+  const theme = (await cookies()).get("theme")?.value;
   return (
-    <html lang="en" className={bricolage.variable}>
+    <html lang="en" data-theme={theme === "dark" || theme === "light" ? theme : undefined} className={bricolage.variable}>
       <body>
         <Saleroom>
           <Site firstLots={lots} firstSold={sold}>

@@ -1,6 +1,6 @@
 /* Every color, size and radius on the site. The reasons are in plan.md, section 4. */
 :root {
-  color-scheme: light dark;
+  color-scheme: light dark; /* as the computer is set, until someone uses the switch in the header */
 
   --page: light-dark(#f2f2f7, #1c1c1e);
   --surface: light-dark(#ffffff, #2c2c2e);
@@ -16,6 +16,7 @@
   --lamp: #3cc7b2;
   --toy: #ff7a59;
   --flight: #b9db4a;
+  --furniture: #b9aef0;
   --other: #d9b48f;
 
   --you: #ffcc00; /* your paddle and your bid button, nothing else */
@@ -57,6 +58,14 @@
     inset 0 1px 0 light-dark(rgb(255 255 255 / 0.95), rgb(255 255 255 / 0.28)),
     inset 0 -0.5px 0 light-dark(rgb(255 255 255 / 0.5), rgb(255 255 255 / 0.1)),
     0 8px 28px rgb(0 0 0 / 0.14);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
 }
 
 @media (min-width: 640px) {

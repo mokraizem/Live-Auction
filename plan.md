@@ -45,7 +45,7 @@ Folder: `E:\Calude Work\Live Auction`. Repo: https://github.com/mokraizem/Live-A
 
 Real payments, customers selling their own items, automatic max bids, several languages, checking an email address when someone registers, changing the email of an account.
 
-**What is sold:** old objects: a camera, a radio, lamps, a toy car, a pilot's helmet. Seven lots, each rendered from a free 3D model, so every one can be turned around. Credited on each lot page and in `public/lots/CREDITS.md`.
+**What is sold:** old objects: a camera, a radio, lamps, a toy car, a pilot's helmet, a chess set, furniture, a teacup, a corset. Fourteen lots, each rendered from a free 3D model, so every one can be turned around. Credited on each lot page and in `public/lots/CREDITS.md`.
 
 ---
 
@@ -142,7 +142,9 @@ Apple publishes no spacing scale or card radius for websites. The scale below is
 
 **Typeface.** San Francisco may not be served as a web font under its licence as quoted on Apple's forum; an Apple engineer there points to `system-ui` instead. Text therefore uses `system-ui`. Headings, prices, clocks and paddle numbers use one self-hosted open-licence typeface, Bricolage Grotesque, with equal-width digits so numbers do not jump. It replaced Archivo at its widest, which Mohammed found too wide. Chosen on real headings and prices over Archivo at normal width, Schibsted Grotesk, Hanken Grotesk, Instrument Sans, Familjen Grotesk and Host Grotesk: normal width, and its notched, slightly uneven letters suit old objects and printed sale catalogs.
 
-**Color.** The page and cards are neutral. Every object stands on a sheet of colored paper, as in a photographer's studio, and each kind of object has its own color: cameras sky blue, radios pink, lamps teal, toys coral, flying gear lime. The papers are the same in light and dark, with black text (8:1 or better). Light and dark both supported.
+**Color.** The page and cards are neutral. Every object stands on a sheet of colored paper, as in a photographer's studio, and each kind of object has its own color: cameras sky blue, radios pink, lamps teal, toys coral, flying gear lime, furniture lavender. The papers are the same in light and dark, with black text (8:1 or better). Light and dark both supported.
+
+**Light and dark.** The site starts as the computer is set. The round button in the header switches it, and a cookie keeps the choice, so the server sends the right look from the first moment.
 
 **Icons** name the kind of object, the state of a bid and each action. They always come with text, except the watch eye, the close cross and the light and dark switch, which have a spoken label.
 
@@ -192,7 +194,7 @@ The five libraries overlap, and two of them moving the same element will fight. 
 | **Anime.js** 5.1.0 | Small precise details: rolling digits, drawing the price line, the "Sold" stamp, the connection pulse | Layout or anything React adds and removes |
 | **Three.js** 0.188.0 | The object you can turn around: one in the hero, one on each lot page | Backgrounds, particles, decoration, cards |
 
-In cards the objects turn too, but with a sheet of 24 pictures (90 to 270 KB, loaded when the mouse first arrives). Seven live 3D models on one page would be far heavier.
+In cards the objects turn too, but with a sheet of 24 pictures (90 to 270 KB, loaded when the mouse first arrives). Fourteen live 3D models on one page would be far heavier.
 
 **What the research changed**
 
@@ -261,7 +263,7 @@ An address names the object, not one sale of it, so a link keeps working when th
 
 | # | Section | Mouse | Library |
 |---|---|---|---|
-| 1 | **Object viewer** | Drag to turn, all seven in 3D. Double click zooms. Marks on the object name its details and flaws. | Three.js |
+| 1 | **Object viewer** | Drag to turn, all fourteen in 3D. Double click zooms. Marks on the object name its details and flaws. | Three.js |
 | 2 | **Price and clock** | Digits roll to the new price, and the ring runs out with the time. | Anime.js |
 | 3 | **Paddle** | Drag the paddle up past the line to bid, or click "Bid $120". Drag back to cancel. Double click the amount to type your own. | Motion |
 | 4 | **Bid history** | New bids push in at the top. Hover a bidder to highlight all their bids. The same bid lights up on the price line. | Motion |

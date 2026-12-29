@@ -5,7 +5,7 @@ import { bid, gone, next, openSaleroom } from "./saleroom.ts";
 let room: Awaited<ReturnType<typeof openSaleroom>>;
 beforeAll(async () => {
   room = await openSaleroom("test_admin");
-  await vi.waitFor(async () => expect(await room.sql`select from lots`).toHaveLength(7));
+  await vi.waitFor(async () => expect(await room.sql`select from lots`).toHaveLength(14));
 }, 30_000);
 afterAll(() => room.close());
 
@@ -34,7 +34,7 @@ test("nobody but an admin gets anything from an admin message, whatever they sen
   }
   const [, customer] = people as [unknown, Awaited<ReturnType<typeof room.member>>];
   expect((await room.account("picture/car", png, customer.cookie)).status).toBe(403);
-  expect(await room.sql`select from items`).toHaveLength(7);
+  expect(await room.sql`select from items`).toHaveLength(14);
 });
 
 test("the role is looked up every time, so taking it away works at once", async () => {

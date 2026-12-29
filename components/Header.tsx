@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import mark from "../app/icon.svg";
 import { AccountMenu } from "./AccountMenu.tsx";
 import styles from "./page.module.css";
+import { ThemeSwitch } from "./ThemeSwitch.tsx";
 
 export function Header({ children }: { children: ReactNode }) {
   return (
@@ -15,6 +16,7 @@ export function Header({ children }: { children: ReactNode }) {
         Going Twice
       </Link>
       {children}
+      <ThemeSwitch />
       <AccountMenu />
     </header>
   );

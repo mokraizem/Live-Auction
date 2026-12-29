@@ -1,6 +1,6 @@
 // Every message between the browser and the realtime server.
 
-export const KINDS = ["camera", "radio", "lamp", "toy", "flight", "other"] as const;
+export const KINDS = ["camera", "radio", "lamp", "toy", "flight", "furniture", "other"] as const;
 export type Kind = (typeof KINDS)[number];
 export type Bidder = { name: string; paddle: number; photo?: string }; // photo: the id of a picture
 export type Account = { email: string; admin: boolean };

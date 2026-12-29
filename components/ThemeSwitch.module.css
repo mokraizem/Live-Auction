@@ -1,0 +1,22 @@
+.switch {
+  display: grid;
+  flex: none;
+}
+
+.switch svg {
+  grid-area: 1 / 1;
+  transition: rotate 0.3s;
+}
+
+.switch:hover svg {
+  rotate: 30deg;
+}
+
+/* The look you would get: a moon in the light, a sun in the dark. */
+.moon {
+  color: light-dark(var(--ink), transparent);
+}
+
+.sun {
+  color: light-dark(transparent, var(--ink));
+}

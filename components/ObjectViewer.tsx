@@ -25,7 +25,7 @@ export function ObjectViewer({ item, alt, lift = 0, active, onActive }: Props) {
   const grab = useRef<{ x: number; y: number; at: number; speed: number }>(undefined);
   const [ready, setReady] = useState(false);
 
-  // The still is already on screen. The 3D code (158 KB) and the model (at most 1.5 MB) come after it, and never on data saver.
+  // The still is already on screen. The 3D code (158 KB) and the model (at most 1.9 MB) come after it, and never on data saver.
   useEffect(() => {
     if ((navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return;
     let gone = false;

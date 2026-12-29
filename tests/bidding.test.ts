@@ -8,7 +8,7 @@ let guests: Client[];
 beforeAll(async () => {
   room = await openSaleroom("test_bidding");
   guests = await Promise.all(Array.from({ length: 50 }, (_, i) => room.guest(i + 1)));
-  await vi.waitFor(async () => expect(await room.sql`select from lots`).toHaveLength(7));
+  await vi.waitFor(async () => expect(await room.sql`select from lots`).toHaveLength(14));
 }, 30_000);
 afterAll(() => room.close());
 

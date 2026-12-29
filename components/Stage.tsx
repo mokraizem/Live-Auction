@@ -18,7 +18,7 @@ type Props = { sale: ReturnType<typeof useSale>; talk: string; more?: ReactNode;
 /** One lot on its paper: the object, the room in front of it, and the panel to bid from. */
 export function Stage({ sale, talk, more, after, said }: Props) {
   const { lot, count, leader, highlighted, point } = sale;
-  const parts = objects[lot.item]?.parts; // only the seven objects can be turned around
+  const parts = objects[lot.item]?.parts; // only our own objects have a 3D model
   const [part, setPart] = useState<number>();
 
   return (

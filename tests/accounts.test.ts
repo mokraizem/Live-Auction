@@ -6,7 +6,7 @@ import { bid, cookieOf, gone, next, openSaleroom, type Client } from "./saleroom
 let room: Awaited<ReturnType<typeof openSaleroom>>;
 beforeAll(async () => {
   room = await openSaleroom("test_accounts");
-  await vi.waitFor(async () => expect(await room.sql`select from lots`).toHaveLength(7));
+  await vi.waitFor(async () => expect(await room.sql`select from lots`).toHaveLength(14));
 }, 30_000);
 afterAll(() => room.close());
 

@@ -137,7 +137,7 @@ test("an admin blocks and unblocks without a reload, and deletes one message and
   await page.getByRole("link", { name: "Chat" }).click();
   await page.getByRole("button", { name: "Delete the whole chat of Green toy car" }).click();
   await page.getByRole("button", { name: /Delete all of it/ }).click();
-  await page.getByText("Nobody has written anything today.").waitFor();
+  await page.getByRole("button", { name: "Delete the whole chat of Green toy car" }).waitFor({ state: "detached" });
   await visitor.getByText("Second words").first().waitFor({ state: "detached" });
 }, 45_000);
 
@@ -160,6 +160,18 @@ test("an admin is offered no bid and no items, deletes a lot, and lands on the m
   await page.getByRole("button", { name: "Register" }).waitFor();
 }, 45_000);
 
+test("the switch changes light to dark, and the choice is there from the first moment of the next page", async () => {
+  const page = await visit("/", { colorScheme: "light" });
+  const paper = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  const light = await paper();
+  await page.getByRole("button", { name: "Switch between light and dark" }).click();
+  await vi.waitFor(async () => expect(await paper()).not.toBe(light), 3000);
+  const answer = await page.goto(`${SITE}/results`);
+  expect(await answer!.text()).toContain('data-theme="dark"');
+  await page.getByRole("button", { name: "Switch between light and dark" }).click();
+  await vi.waitFor(async () => expect(await paper()).toBe(light), 3000);
+}, 20_000);
+
 test("the admin pages show nothing to anyone else", async () => {
   const page = await visit("/admin/people", { cookie: (await room.member("Eve")).cookie });
   await page.getByText("Only admins can see this page.").waitFor();
@@ -178,7 +190,7 @@ test("watched lots can be put in another order with the arrow keys", async () =>
 
 test("a phone shows the page as wide as a computer does, also while a lot closes", async () => {
   const page = await visit("/", { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
-  await page.getByText(/[67] live/).waitFor(); // the radio of the test above may still be resting
+  await page.getByText(/1[34] live/).waitFor(); // the radio of the test above may still be resting
   await page.evaluate(() => {
     const seen = window as unknown as { widest: number };
     seen.widest = 0;

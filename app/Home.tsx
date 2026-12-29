@@ -97,7 +97,7 @@ function Room({ block, bidding }: { block: string; bidding: ReturnType<typeof us
   // Rows of four: big cards take two places each, so just enough of them leave no gap at the end. The tall one needs two full rows beside it.
   const bigs = (4 - (others.length % 4)) % 4;
   const tall = others.length > 5 && bigs ? ["lantern", "bronze-lamp"].find((item) => others.some((lot) => lot.item === item)) : undefined;
-  const flat = (item: string) => ["car", "radio"].indexOf(item) + 1 || 3;
+  const flat = (item: string) => (["car", "leather-sofa", "velvet-sofa", "chess", "radio"].indexOf(item) + 1) || 6;
   const wide = others
     .map((lot) => lot.item)
     .filter((item) => item !== tall)
