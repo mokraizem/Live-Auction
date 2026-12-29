@@ -58,8 +58,8 @@ Without Windows: copy `.env.example` to `.env`, then `docker compose up --build 
 |---|---|
 | `DATABASE_URL_UNPOOLED` | Set by Neon. A direct connection, because LISTEN does not work through a pooler |
 | `SITE_URL` | The address in the password mails, such as `https://mokraizem-auction.vercel.app` |
-| `SMTP_URL` | The mail account, such as `smtps://you%40gmail.com:app-password@smtp.gmail.com`. Mark it as sensitive |
-| `MAIL_FROM` | The sender, such as `Going Twice <you@gmail.com>` |
+| `MAIL_USER` | The Gmail address that sends the password mails |
+| `MAIL_PASSWORD` | An [app password](https://support.google.com/accounts/answer/185833) of that account. Mark it as sensitive |
 
 To make the first admin online, register on the site, open the database in Neon, and run this in its SQL editor:
 

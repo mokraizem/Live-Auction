@@ -2,7 +2,7 @@
 
 ("Live Auction" is the name of the folder and the repo.)
 
-Last updated: 2026-12-28. Status: **everything is built. What is left is going online: database, repo and mail account in Vercel, then the push.**
+Last updated: 2026-12-29. Status: **everything is built and online. Left: a first password mail from the live site.**
 
 A real-time auction site where many people bid on the same object at once. Everyone sees the same price and the same clock, and the server decides who won. It is a portfolio piece, so it uses play money, a guest can bid within seconds, and the hard parts are visible to a visitor, not hidden in the code.
 
@@ -63,7 +63,7 @@ Versions are the current releases checked on 2026-12-27. They get pinned exactly
 | Database | PostgreSQL 18 | Row locks are what make bidding correct. |
 | Database access | `postgres` 4.4.0 with plain SQL files | The locking query is the heart of the project, so it should be readable, not hidden in an ORM. |
 | Input checks | Zod 4.6.7 | Every socket message is validated on the server. |
-| Mail | nodemailer 11.4.1 | Sends the password links through any mail account (SMTP), so no mail service has to be chosen now. On the PC, Mailpit catches them. |
+| Mail | nodemailer 11.4.1 | Sends the password links through a Gmail account, so no mail service is needed. On the PC, Mailpit catches them. |
 | Tests | Vitest 5.1.2, playwright-core 1.66.1, axe-core 4.14.1 | Vitest runs everything against real Postgres. Playwright drives a real browser through the built site: two visitors bidding against each other, phone width, accessibility. |
 | Entry point | Caddy | Puts the site and the socket on one address, so login cookies work without cross-origin setup. |
 | Runtime | Node 26 LTS, in Docker | |
@@ -460,7 +460,7 @@ Each step ends with something you can open or run, the git commands, and an upda
 - [x] **8. Checks.** Speed targets, keyboard and screen reader, Firefox and Safari's engine, the slop checklist. Browser tests are part of `dev test`. Not checked: a real phone, a real Safari, a person using a screen reader, and 3D in Firefox (no graphics card where it was tested).
 - [x] **9. Accounts, roles, name.** Register and sign in, the notice and the 5 minutes for guests, your items, settings, photos, password by mail, admin area with chat moderation and blocking. Name: Going Twice. Icon: two raised paddles.
 - [x] **10. Production.** Test page removed, several socket servers as one, Vercel files, checked over HTTPS, README with a recording.
-- [ ] **11. Online.** Database and repo connected, live since 2026-12-29. Every push to `main` goes online by itself. Pictures are sent as they are (`images.unoptimized`), because Vercel does not resize them for a project of several services. Left: mail account, first admin.
+- [ ] **11. Online.** Database and repo connected, live since 2026-12-29. Every push to `main` goes online by itself. Pictures are sent as they are (`images.unoptimized`), because Vercel does not resize them for a project of several services. Left: the first password mail.
 
 Motion is used from step 4, since the paddle needs it. The heavier scroll work waits until the site is good without it.
 
@@ -471,7 +471,7 @@ Motion is used from step 4, since the paddle needs it. The heavier scroll work w
 | Point | Current assumption | When it is settled |
 |---|---|---|
 | Hosting | Vercel, free Hobby plan, project `mokraizem-auction`, in Washington (`iad1`) next to the database. Free limits: when they run out the site pauses, it does not cost money. | Step 11 |
-| Mail | Any SMTP account, such as Gmail with an app password. Without one the site works, but nobody can get a password link. | Step 11 |
+| Mail | A Gmail account with an app password: `MAIL_USER` and `MAIL_PASSWORD` in Vercel. Without them the site works, but nobody can get a password link. | Step 11 |
 
 ---
 
