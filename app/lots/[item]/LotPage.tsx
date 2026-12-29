@@ -22,7 +22,7 @@ import { formatCents } from "../../../lib/money.ts";
 import styles from "./lot.module.css";
 
 export function LotPage({ first }: { first: LotState }) {
-  const { connected, me } = useSaleroom();
+  const { connected, me, account } = useSaleroom();
   const { watching, toggleWatch } = useSite();
   const bidding = useBid();
   const sale = useSale(first, bidding);
@@ -123,10 +123,10 @@ export function LotPage({ first }: { first: LotState }) {
           <strong>{formatCents(leader?.cents ?? lot.startCents)}</strong>
         </span>
         <Clock endsAt={sale.endsAt} closed={!lot.open && !lot.claimUntil} />
-        <button type="button" className={`${button.button} ${button.bid}`} disabled={!sale.canBid} onClick={() => sale.bid(lot.nextCents)}>
+        {!account?.admin && <button type="button" className={`${button.button} ${button.bid}`} disabled={!sale.canBid} onClick={() => sale.bid(lot.nextCents)}>
           <HandPalmIcon size={20} weight="fill" aria-hidden />
           Bid {formatCents(lot.nextCents)}
-        </button>
+        </button>}
       </div>
 
       <GuestNotice item={first.item} />

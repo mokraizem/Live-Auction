@@ -1,6 +1,6 @@
 import { randomInt } from "node:crypto";
 import type { Sql } from "postgres";
-import type { AdminItem, AdminMessage, Item, Overview, Person, PersonBid, Refusal } from "../lib/messages.ts";
+import type { AdminChat, AdminItem, AdminMessage, Item, Overview, Person, PersonBid, Refusal } from "../lib/messages.ts";
 
 const HOURS = 24;
 const PEOPLE_SHOWN = 100;
@@ -26,13 +26,13 @@ export async function listItems(sql: Sql): Promise<AdminItem[]> {
   return sql<AdminItem[]>`
     select slug, title, kind, made, condition, start_cents as "startCents", step_cents as "stepCents", run_seconds as "runSeconds", again, on_sale as "onSale", picture,
       (select count(*)::int from lots where item = slug and settled_at is not null and price_cents is not null) as sold
-    from items order by on_sale desc, title`;
+    from items where not deleted order by on_sale desc, title`;
 }
 
 /** Returns the slug, or undefined if there is no such item. A new one is not on sale yet: it needs a picture first. */
 export async function saveItem(sql: Sql, { slug, ...item }: Omit<Item, "slug"> & { slug: string | null }): Promise<string | undefined> {
   const row = { title: item.title, kind: item.kind, made: item.made, condition: item.condition, start_cents: item.startCents, step_cents: item.stepCents, run_seconds: item.runSeconds, again: item.again };
-  if (slug) return (await sql`update items set ${sql(row)} where slug = ${slug} returning slug`)[0]?.slug;
+  if (slug) return (await sql`update items set ${sql(row)} where slug = ${slug} and not deleted returning slug`)[0]?.slug;
   // Letters and dashes only, like every other address, and four letters more so that two chairs can both be sold.
   const words = item.title.normalize("NFD").toLowerCase().replace(/[^a-z]+/g, "-").replace(/^-|-$/g, "").slice(0, 34);
   const tail = Array.from({ length: 4 }, () => String.fromCharCode(97 + randomInt(26))).join("");
@@ -42,7 +42,7 @@ export async function saveItem(sql: Sql, { slug, ...item }: Omit<Item, "slug"> &
 /** Off sale ends a running sale at once, and nobody gets it. */
 export async function putOnSale(sql: Sql, slug: string, on: boolean): Promise<Refusal | undefined> {
   return sql.begin(async (tx) => {
-    const [item] = await tx`select picture, on_sale from items where slug = ${slug} for update`;
+    const [item] = await tx`select picture, on_sale from items where slug = ${slug} and not deleted for update`;
     if (!item) return "not-found";
     if (on && !item.picture) return "no-picture";
     if (item.on_sale === on) return undefined;
@@ -50,6 +50,12 @@ export async function putOnSale(sql: Sql, slug: string, on: boolean): Promise<Re
     if (!on) await tx`update lots set open = false, leader = null, price_cents = null, settled_at = clock_timestamp(), version = version + 1 where item = ${slug} and open`;
     return undefined;
   }) as Promise<Refusal | undefined>;
+}
+
+/** For an item that is off sale already. What people won stays theirs. */
+export async function deleteItem(sql: Sql, slug: string) {
+  await sql`update items set deleted = true where slug = ${slug} and not on_sale`;
+  await sql`delete from messages where item = ${slug}`;
 }
 
 export async function listPeople(sql: Sql, search: string, online: Set<string>): Promise<Person[]> {
@@ -76,9 +82,20 @@ export async function block(sql: Sql, id: string, on: boolean): Promise<Refusal 
   return count ? undefined : "not-allowed";
 }
 
-export async function latestMessages(sql: Sql): Promise<AdminMessage[]> {
+/** Every chat somebody wrote in, the liveliest first. */
+export async function listChats(sql: Sql): Promise<AdminChat[]> {
+  return sql<AdminChat[]>`
+    select item, title, kind, picture, count(*)::int as count,
+      (array_agg(json_build_object('name', name, 'text', text, 'at', (extract(epoch from at) * 1000)::float8) order by at desc))[1] as last
+    from messages join items on slug = item group by slug, item order by max(at) desc`;
+}
+
+/** One chat with who wrote what, newest first. */
+export async function openChat(sql: Sql, item: string): Promise<AdminMessage[]> {
   const rows = await sql`
-    select messages.id, guest, item, title, messages.name, messages.paddle, photo, text, (extract(epoch from at) * 1000)::float8 as at
-    from messages join items on slug = item left join guests on guests.id = guest order by at desc limit 100`;
+    select m.id, m.guest, m.name, m.paddle, photo, coalesce(role = 'admin', false) as admin, coalesce(blocked, false) as blocked, m.text, (extract(epoch from m.at) * 1000)::float8 as at,
+      case when r.id is not null then json_build_object('name', r.name, 'text', r.text) end as reply
+    from messages m left join guests on guests.id = m.guest left join messages r on r.id = m.reply
+    where m.item = ${item} order by m.at desc limit 300`;
   return rows.map(({ photo, ...row }) => ({ ...row, ...(photo && { photo }) })) as AdminMessage[];
 }

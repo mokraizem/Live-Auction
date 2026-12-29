@@ -1,17 +1,16 @@
 "use client";
 
-import { CaretDownIcon, LockOpenIcon, ProhibitIcon } from "@phosphor-icons/react";
+import { CaretDownIcon } from "@phosphor-icons/react";
 import { motion } from "motion/react";
 import { useDeferredValue, useState } from "react";
-import button from "../../components/button.module.css";
 import { Face } from "../../components/Face.tsx";
 import form from "../../components/form.module.css";
 import { Picture } from "../../components/Picture.tsx";
-import { useSaleroom } from "../../components/Saleroom.tsx";
 import { useAnswer } from "../../components/useAnswer.ts";
 import type { Person } from "../../lib/messages.ts";
 import { formatCents } from "../../lib/money.ts";
 import styles from "./admin.module.css";
+import { BlockButton } from "./BlockButton.tsx";
 
 const day = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
@@ -59,9 +58,8 @@ function Details({ person }: { person: Person }) {
 }
 
 export function People() {
-  const { ask } = useSaleroom();
   const [search, setSearch] = useState("");
-  const [answer, again] = useAnswer("admin:people", { search: useDeferredValue(search) });
+  const [answer, , setAnswer] = useAnswer("admin:people", { search: useDeferredValue(search) });
   const [open, setOpen] = useState<string>();
 
   return (
@@ -89,23 +87,17 @@ export function People() {
                   </small>
                 </span>
                 <span className={styles.count}>
-                  {person.bids === 1 ? "1 bid" : `${person.bids} bids`}, {person.won} won
+                  {person.admin ? "Runs the sale" : `${person.bids === 1 ? "1 bid" : `${person.bids} bids`}, ${person.won} won`}
                 </span>
                 <CaretDownIcon size={18} weight="bold" aria-hidden />
               </button>
               {!person.admin && (
-                <button
-                  type="button"
-                  className={button.button}
-                  aria-label={`${person.blocked ? "Unblock" : "Block"} ${person.name}`}
-                  onClick={async () => {
-                    await ask("admin:block", { id: person.id, on: !person.blocked });
-                    again();
-                  }}
-                >
-                  {person.blocked ? <LockOpenIcon size={20} weight="fill" aria-hidden /> : <ProhibitIcon size={20} weight="bold" aria-hidden />}
-                  {person.blocked ? "Unblock" : "Block"}
-                </button>
+                <BlockButton
+                  who={person}
+                  onDone={(blocked) =>
+                    setAnswer((now) => now && { ...now, people: now.people.map((p) => (p.id === person.id ? { ...p, blocked, online: p.online && !blocked } : p)) })
+                  }
+                />
               )}
               {open === person.id && <Details person={person} />}
             </li>

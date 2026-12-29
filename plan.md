@@ -32,7 +32,7 @@ Folder: `E:\Calude Work\Live Auction`. Repo: https://github.com/mokraizem/Live-A
 
 - Join as a guest: pick a name, get a paddle number, bid. No email or password.
 - Accounts: register, sign in, a page with what you won, settings, a photo. Asked for by Mohammed on 2026-12-28.
-- Two roles. Customers bid, chat and see their own items. Admins run the site: lots, people, chat.
+- Two roles. Customers bid, chat and see their own items. Admins run the site: lots, people, chat. They do not bid, so they have no items.
 - Live lots with a shared price, countdown, bid history and viewer count.
 - Demo bidders, always labelled "demo", so a lone visitor still sees a live room.
 - A watch tray: drag lots in, get told when you are outbid or time is short.
@@ -279,9 +279,9 @@ In a narrow window, price and bid button stay in a glass bar at the bottom.
 | **Your items** `/items` | Everything you won, on its paper, with price and date | Move across an object to turn it |
 | **Settings** `/settings` | Photo, name, email, password link, sign out | Click the photo or drop a picture on it |
 | **Admin** `/admin` | Numbers, sales per hour, lots on sale now | Point at an hour. Stop asks once more before it stops |
-| **Admin, lots** | Every object, on or off sale | Switch, double click a row to change it, drop a picture into the form |
-| **Admin, people** | Everyone, with their items and bids | Search, open a person, block |
-| **Admin, chat** | The latest messages of all rooms | Remove a message, block its writer |
+| **Admin, lots** | Every object, on or off sale | Switch, double click a row to change it, drop a picture into the form, delete (asks once more) |
+| **Admin, people** | Everyone, with their items and bids | Search, open a person, block and unblock (says what happened, no reload) |
+| **Admin, chat** | Every room with its last message. One room opens with all its messages, live | Delete a whole chat, delete one message, block its writer |
 
 The admin pages look like a workplace: a fixed list on the left and dense rows, not big pictures. Same colors, corners and type.
 
@@ -351,7 +351,7 @@ Loading, empty, reconnecting (last known price, marked as old, bidding disabled)
 | `chat:send` (message id, item, text, what it answers), `chat:react` | `chat:reactions` (the paddles behind each reaction) |
 | `clock:read` | `you:outbid`, only to the person outbid |
 | `me:rename`, `me:items` | `you:claims`, only to a guest who won and still has to sign in |
-| `admin:…` (overview, items, save, sale, people, person, block, chat, remove), refused to anyone else | `board:all` (a lot was added or taken off), `chat:removed` |
+| `admin:…` (overview, items, save, sale, delete, people, person, block, chats, chat, remove, clear), refused to anyone else | `board:all` (a lot was added or taken off), `chat:removed`, `chat:cleared` |
 
 Signing in, passwords and pictures go over plain HTTPS (`/account/…`), because a socket cannot set the cookie.
 
@@ -391,7 +391,7 @@ There is no such thing as an unauthenticated socket here. No system can be prove
 
 10. **Passwords** are kept as Argon2id hashes. Guessing is slowed down per address and per account. A wrong email and a wrong password get the same answer.
 11. **Changing a password** needs the link sent by mail. It works once, for 30 minutes, and signs every browser out. Its secret stands behind the `#`, so it is in no log.
-12. **Admins** are made only by someone with access to the database, never through the site. Every admin action checks the role again. Admins cannot be blocked.
+12. **Admins** are made only by someone with access to the database, never through the site. Every admin action checks the role again. Admins cannot be blocked, cannot bid, and are skipped when a lot passes to the next bidder. A deleted lot keeps its row, so what people won stays theirs.
 13. **Pictures** are checked by their content, limited in size, and served so that a browser can only show them.
 14. **Frames:** no other site can put this one in a frame.
 15. **The database** answers only our own server. Neon can also serve tables over the web, so every table has row security on, which hides all rows from any other role.
@@ -458,7 +458,7 @@ Each step ends with something you can open or run, the git commands, and an upda
 - [x] **8. Checks.** Speed targets, keyboard and screen reader, Firefox and Safari's engine, the slop checklist. Browser tests are part of `dev test`. Not checked: a real phone, a real Safari, a person using a screen reader, and 3D in Firefox (no graphics card where it was tested).
 - [x] **9. Accounts, roles, name.** Register and sign in, the notice and the 5 minutes for guests, your items, settings, photos, password by mail, admin area with chat moderation and blocking. Name: Going Twice. Icon: two raised paddles.
 - [x] **10. Production.** Test page removed, several socket servers as one, Vercel files, checked over HTTPS, README with a recording.
-- [ ] **11. Online.** Neon database and repo connected in Vercel, mail account set, pushed. Then: check the live site, make the first admin.
+- [ ] **11. Online.** Database and repo connected, live since 2026-12-29. Every push to `main` goes online by itself. Pictures are sent as they are (`images.unoptimized`), because Vercel does not resize them for a project of several services. Left: mail account, first admin.
 
 Motion is used from step 4, since the paddle needs it. The heavier scroll work waits until the site is good without it.
 

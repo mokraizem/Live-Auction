@@ -216,6 +216,57 @@ a.main:not(:hover) {
   color: var(--page);
 }
 
+.rows .block {
+  background: color-mix(in srgb, var(--outbid) 14%, var(--surface));
+  color: var(--outbid);
+}
+
+.rows .unblock {
+  background: var(--leading);
+  color: var(--surface);
+}
+
+.rows .block:hover {
+  background: var(--outbid);
+  color: var(--surface);
+}
+
+.told {
+  position: fixed;
+  z-index: 30;
+  top: 88px;
+  left: 0;
+  display: grid;
+  justify-items: center;
+  width: 100%;
+  pointer-events: none;
+}
+
+.told button {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  min-height: 52px;
+  padding: 0 var(--s5) 0 var(--s4);
+  border: 0;
+  border-radius: 26px;
+  background: var(--ink);
+  color: var(--page);
+  font: var(--headline);
+  box-shadow: 0 8px 32px rgb(0 0 0 / 0.24);
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.told button[data-failed] {
+  background: var(--outbid);
+}
+
+.head .roomName {
+  flex: 1;
+  min-width: 0;
+}
+
 .switch {
   display: flex;
   flex: none;

@@ -11,6 +11,7 @@ import { Clock, useSecondsLeft } from "./Clock.tsx";
 import { kinds } from "./kinds.ts";
 import styles from "./LotCard.module.css";
 import { PriceRoll } from "./PriceRoll.tsx";
+import { useSaleroom } from "./Saleroom.tsx";
 import { Status, type LotStatus } from "./Status.tsx";
 import { TurnOnHover } from "./TurnOnHover.tsx";
 
@@ -31,6 +32,7 @@ type Props = {
 };
 
 export function LotCard({ ref, lot, place, shape, people, watched, waiting, problem, onWatch, onBid, onDrag }: Props) {
+  const { account } = useSaleroom();
   const drag = useDragControls();
   const left = useSecondsLeft(lot.endsAt);
   const status: LotStatus = !lot.open ? lot.claimUntil ? "claim" : (lot.leader ? "sold" : "unsold") : (place ?? (left !== undefined && left <= 60 ? "closing" : "open"));
@@ -97,7 +99,12 @@ export function LotCard({ ref, lot, place, shape, people, watched, waiting, prob
           </p>
         )}
         <div className={styles.actions}>
-          <button
+          {account?.admin ? (
+            <Link href="/admin/lots" className={button.button} aria-label={`Look after ${lot.title}`}>
+              <GavelIcon size={20} weight="fill" aria-hidden />
+              Manage
+            </Link>
+          ) : <button
             type="button"
             className={button.button}
             disabled={!lot.open || waiting || place === "leading" || place === "offline"}
@@ -106,7 +113,7 @@ export function LotCard({ ref, lot, place, shape, people, watched, waiting, prob
           >
             <HandPalmIcon size={20} weight="fill" aria-hidden />
             Bid {formatCents(lot.nextCents)}
-          </button>
+          </button>}
           <Link href={`/lots/${lot.item}#talk`} className={`${button.button} ${styles.people}`} aria-label={`${people} in the room for ${lot.title}. Open the chat`} title="Who is here, and the chat">
             <ChatCircleDotsIcon size={22} weight="fill" aria-hidden />
             {people}

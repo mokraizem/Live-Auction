@@ -15,7 +15,7 @@ const refusals: Record<Refusal | "no-answer", string> = {
   "not-found": "This lot is gone. Reload the page.",
   closed: "Too late, the lot has closed.",
   "too-low": "Someone was faster. The price has gone up.",
-  "not-allowed": "You may not do that.",
+  "not-allowed": "Admins run the sale, so they cannot bid.",
   "no-picture": "It has no picture yet.",
   leading: "You already hold the top bid.",
   failed: "The server could not save that bid. Try again.",

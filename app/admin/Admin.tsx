@@ -9,6 +9,7 @@ import { Lots } from "./Lots.tsx";
 import { Overview } from "./Overview.tsx";
 import { People } from "./People.tsx";
 import { tabs, type Tab } from "./tabs.ts";
+import { Told } from "./Told.tsx";
 
 const contents = { overview: Overview, lots: Lots, people: People, chat: Chat };
 
@@ -30,7 +31,9 @@ export function Admin({ tab }: { tab: Tab }) {
           })}
         </nav>
         <div className={styles.content}>
-          <Content />
+          <Told>
+            <Content />
+          </Told>
         </div>
       </div>
     </Page>

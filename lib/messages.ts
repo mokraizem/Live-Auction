@@ -66,7 +66,7 @@ export type Sale = {
 export type Claim = { lot: number; item: string; title: string; kind: Kind; picture: string; cents: number; until: number; next: { paddle: number; cents: number } | null };
 
 /** A lot that is yours. */
-export type Owned = { lot: number; item: string; title: string; kind: Kind; made: string; picture: string; cents: number; at: number };
+export type Owned = { lot: number; item: string; title: string; kind: Kind; made: string; picture: string; deleted: boolean; cents: number; at: number };
 
 export type Item = {
   slug: string;
@@ -94,7 +94,8 @@ export type Person = {
   won: number;
 };
 export type PersonBid = { item: string; title: string; cents: number; at: number };
-export type AdminMessage = Bidder & { id: string; guest: string | null; item: string; title: string; text: string; at: number };
+export type AdminMessage = Bidder & { id: string; guest: string | null; admin: boolean; blocked: boolean; text: string; at: number; reply: { name: string; text: string } | null };
+export type AdminChat = { item: string; title: string; kind: Kind; picture: string; count: number; last: { name: string; text: string; at: number } };
 export type Overview = { online: number; accounts: number; guests: number; waiting: number; hours: { at: number; sold: number; cents: number }[] };
 
 export const REACTIONS = ["heart", "clap", "laugh", "fire", "wow"] as const;
@@ -145,11 +146,14 @@ export type ClientEvents = {
   "admin:items": (message: Record<string, never>, reply: (r: Reply<{ items: AdminItem[] }>) => void) => void;
   "admin:save": (message: Omit<Item, "slug"> & { slug: string | null }, reply: (r: Reply<{ slug: string }>) => void) => void;
   "admin:sale": (message: { slug: string; on: boolean }, reply: (r: Reply) => void) => void;
+  "admin:delete": (message: { slug: string }, reply: (r: Reply) => void) => void;
   "admin:people": (message: { search: string }, reply: (r: Reply<{ people: Person[] }>) => void) => void;
   "admin:person": (message: { id: string }, reply: (r: Reply<{ items: Owned[]; bids: PersonBid[] }>) => void) => void;
   "admin:block": (message: { id: string; on: boolean }, reply: (r: Reply) => void) => void;
-  "admin:chat": (message: Record<string, never>, reply: (r: Reply<{ messages: AdminMessage[] }>) => void) => void;
+  "admin:chats": (message: Record<string, never>, reply: (r: Reply<{ chats: AdminChat[] }>) => void) => void;
+  "admin:chat": (message: { item: string }, reply: (r: Reply<{ messages: AdminMessage[] }>) => void) => void;
   "admin:remove": (message: { id: string }, reply: (r: Reply) => void) => void;
+  "admin:clear": (message: { item: string }, reply: (r: Reply) => void) => void;
 };
 
 export type ServerEvents = {
@@ -164,6 +168,7 @@ export type ServerEvents = {
   "chat:message": (message: { item: string; message: ChatMessage }) => void;
   "chat:reactions": (message: { item: string; id: string; reactions: ChatMessage["reactions"] }) => void;
   "chat:removed": (message: { item: string; id: string }) => void;
+  "chat:cleared": (message: { item: string }) => void;
   "you:claims": (claims: Claim[]) => void;
   "you:outbid": (message: { lot: number; item: string; cents: number }) => void;
 };

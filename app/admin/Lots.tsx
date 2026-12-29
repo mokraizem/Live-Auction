@@ -1,6 +1,6 @@
 "use client";
 
-import { ImageIcon, PencilSimpleIcon, PlusIcon } from "@phosphor-icons/react";
+import { ImageIcon, PencilSimpleIcon, PlusIcon, TrashIcon } from "@phosphor-icons/react";
 import { motion } from "motion/react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { callAccount, shrink } from "../../components/account.ts";
@@ -14,6 +14,8 @@ import { useAnswer } from "../../components/useAnswer.ts";
 import { KINDS, type AdminItem, type Kind } from "../../lib/messages.ts";
 import { formatCents } from "../../lib/money.ts";
 import styles from "./admin.module.css";
+import { Sure } from "./Sure.tsx";
+import { useTell } from "./Told.tsx";
 
 const lengths = [
   [300, "5 minutes"],
@@ -179,12 +181,20 @@ export function Lots() {
   const { ask } = useSaleroom();
   const [answer, again] = useAnswer("admin:items", {});
   const [editing, setEditing] = useState<AdminItem | "new">();
-  const [problem, setProblem] = useState<string>();
+  const tell = useTell();
 
   async function turn(item: AdminItem) {
     const reply = await ask("admin:sale", { slug: item.slug, on: !item.onSale });
-    setProblem(reply.ok ? undefined : reply.reason === "no-picture" ? `Add a picture of the ${item.title.toLowerCase()} first.` : "That did not work. Try again.");
     again();
+    if (reply.ok) tell(item.onSale ? `${item.title} is off sale. Nobody gets it.` : `${item.title} is on sale.`);
+    else tell(reply.reason === "no-picture" ? `Add a picture of the ${item.title.toLowerCase()} first.` : "That did not work. Try again.", true);
+  }
+
+  async function remove(item: AdminItem) {
+    const reply = await ask("admin:delete", { slug: item.slug });
+    again();
+    if (reply.ok) tell(`${item.title} is deleted.`);
+    else tell(`${item.title} could not be deleted. Try again.`, true);
   }
 
   return (
@@ -196,11 +206,8 @@ export function Lots() {
           Add a lot
         </button>
       </div>
-      <p className={form.problem} role="alert">
-        {problem}
-      </p>
       <section className={styles.card}>
-        <p>Turning one off ends its sale at once, without a winner.</p>
+        <p>Turning one off ends its sale at once, without a winner. Deleting one does that too, and takes it and its chat off the site for good. What people won stays theirs.</p>
         <ul className={styles.rows}>
           {answer?.items.map((item) => (
             <motion.li key={item.slug} layout="position" data-off={!item.onSale || undefined} onDoubleClick={(e) => !(e.target as Element).closest("button") && setEditing(item)}>
@@ -218,6 +225,10 @@ export function Lots() {
                 <PencilSimpleIcon size={20} weight="fill" aria-hidden />
                 Change
               </button>
+              <Sure ask="Delete it?" label={`Delete ${item.title}`} onSure={() => remove(item)}>
+                <TrashIcon size={20} weight="fill" aria-hidden />
+                Delete
+              </Sure>
               <button type="button" role="switch" aria-checked={item.onSale} aria-label={`${item.title} is on sale`} className={styles.switch} onClick={() => turn(item)}>
                 <motion.i layout transition={{ type: "spring", stiffness: 600, damping: 36 }} />
               </button>

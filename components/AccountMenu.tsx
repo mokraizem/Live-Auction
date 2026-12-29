@@ -50,10 +50,12 @@ export function AccountMenu() {
             {account.admin && ", admin"}
           </small>
         </p>
-        <Link href="/items">
-          <PackageIcon size={22} weight="fill" aria-hidden />
-          Your items
-        </Link>
+        {!account.admin && (
+          <Link href="/items">
+            <PackageIcon size={22} weight="fill" aria-hidden />
+            Your items
+          </Link>
+        )}
         <Link href="/settings">
           <GearSixIcon size={22} weight="fill" aria-hidden />
           Settings

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRightIcon, PackageIcon } from "@phosphor-icons/react";
+import { ArrowRightIcon, GavelIcon, PackageIcon } from "@phosphor-icons/react";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useState } from "react";
@@ -28,7 +28,7 @@ function Mine() {
   // What the server listed, and on top of it what has been won while the page is open.
   const fresh = sold
     .filter((s) => s.winner.paddle === me?.paddle && !answer?.items.some((i) => i.lot === s.lot))
-    .map((s) => ({ ...s, cents: s.winner.cents, at: s.endedAt, made: "" }));
+    .map((s) => ({ ...s, cents: s.winner.cents, at: s.endedAt, made: "", deleted: false }));
   const items = answer ? [...fresh, ...answer.items] : [];
   const running = lots.filter((lot) => lot.open && mine.includes(lot.lot));
 
@@ -56,7 +56,7 @@ function Mine() {
                     <strong>{formatCents(item.cents)}</strong>
                   </div>
                   <h2>
-                    <Link href={`/lots/${item.item}`}>{item.title}</Link>
+                    {item.deleted ? item.title : <Link href={`/lots/${item.item}`}>{item.title}</Link>}
                   </h2>
                   <p>{day.format(item.at)}</p>
                 </motion.li>
@@ -90,8 +90,25 @@ function Mine() {
   );
 }
 
+/** Admins put lots on sale and do not buy, so there is nothing of theirs to show. */
+function Shelf() {
+  const { account } = useSaleroom();
+  if (!account!.admin) return <Mine />;
+  return (
+    <section>
+      <h1>Admins have no items</h1>
+      <p>You put lots on sale and look after them, and only customers can bid and win.</p>
+      <Link href="/admin/lots" className={styles.empty}>
+        <GavelIcon size={48} weight="fill" aria-hidden />
+        Look after the lots
+        <ArrowRightIcon size={18} weight="bold" aria-hidden />
+      </Link>
+    </section>
+  );
+}
+
 export const Items = () => (
   <Page title="Your items">
-    <Mine />
+    <Shelf />
   </Page>
 );

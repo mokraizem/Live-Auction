@@ -1,7 +1,8 @@
 "use client";
 
-import { SignInIcon } from "@phosphor-icons/react";
+import { GavelIcon, SignInIcon } from "@phosphor-icons/react";
 import { AnimatePresence, motion } from "motion/react";
+import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import type { Bidder, Winner } from "../lib/messages.ts";
 import { formatCents } from "../lib/money.ts";
@@ -11,6 +12,7 @@ import { Clock } from "./Clock.tsx";
 import { Paddle } from "./Paddle.tsx";
 import { PriceRoll } from "./PriceRoll.tsx";
 import { Stamp } from "./Stamp.tsx";
+import { useSaleroom } from "./Saleroom.tsx";
 import { useSite } from "./Site.tsx";
 import { Status, type LotStatus } from "./Status.tsx";
 
@@ -32,6 +34,7 @@ type Props = {
 export function BidPanel({ lot, status, endsAt, me, waiting = false, message, highlighted, onHighlight, onBid, children }: Props) {
   const [raise, setRaise] = useState(0);
   const [typed, setTyped] = useState("");
+  const { account } = useSaleroom();
   const { openAccount } = useSite();
   const leader = lot.bids[0];
   const { winner } = lot;
@@ -73,6 +76,15 @@ export function BidPanel({ lot, status, endsAt, me, waiting = false, message, hi
               {children}
             </>
           )}
+        </div>
+      ) : account?.admin ? (
+        <div className={styles.sold}>
+          <h2>You run this sale</h2>
+          <p>Admins cannot bid. You can change this lot, stop its sale or delete it.</p>
+          <Link href="/admin/lots" className={`${button.button} ${styles.signin}`}>
+            <GavelIcon size={20} weight="fill" aria-hidden />
+            Look after the lots
+          </Link>
         </div>
       ) : (
         <>

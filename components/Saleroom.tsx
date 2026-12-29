@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { io, type Socket } from "socket.io-client";
 import type { Account, Bidder, ClientEvents, Reply, ServerEvents } from "../lib/messages.ts";
@@ -38,6 +39,7 @@ export function Saleroom({ children }: { children: ReactNode }) {
   const [blocked, setBlocked] = useState(false);
   const [clock, setClock] = useState<{ offset: number; delay?: number }>({ offset: 0 });
 
+  const router = useRouter();
   const cut = useRef<Room["cut"]>(() => {});
 
   function measure(s = socket) {
@@ -122,6 +124,7 @@ export function Saleroom({ children }: { children: ReactNode }) {
   const renew = () => cut.current(0);
 
   async function signOut() {
+    router.push("/");
     await fetch("/session", { method: "DELETE" }).catch(() => {});
     renew();
   }

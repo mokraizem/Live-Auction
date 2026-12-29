@@ -110,6 +110,56 @@ test("an admin puts a lot of their own on sale, and blocks someone, who is told 
   await dan.getByText(/blocked/i).first().waitFor();
 }, 45_000);
 
+test("an admin blocks and unblocks without a reload, and deletes one message and then the whole chat", async () => {
+  const fay = await room.member("Fay");
+  await fay.emitWithAck("chat:join", { item: "car" });
+  const say = (text: string) => fay.emitWithAck("chat:send", { id: crypto.randomUUID(), item: "car", text, reply: null });
+  for (const text of ["First words", "Second words"]) await say(text);
+  const [page, visitor] = await Promise.all([visit("/admin/chat", { cookie: admin }), visit("/lots/car")]);
+  await visitor.getByText("Second words").first().waitFor();
+
+  await page.getByRole("button", { name: /Green toy car.*2 messages/s }).click();
+  await say("Third words"); // comes in by itself
+  await page.getByText("Third words").waitFor();
+  await page.locator("li", { hasText: "First words" }).getByRole("button", { name: "Delete this message by Fay" }).click();
+  await page.getByText("The message by Fay is deleted.").waitFor();
+  await visitor.getByText("First words").first().waitFor({ state: "detached" });
+
+  await page.getByRole("button", { name: "Block Fay" }).first().click();
+  await page.getByText("Fay is blocked.").waitFor();
+  expect(await page.getByRole("button", { name: "Unblock Fay" }).count()).toBe(2); // at every message
+  await page.getByRole("link", { name: "People" }).click();
+  await page.getByRole("heading", { name: "People" }).waitFor();
+  await page.getByRole("button", { name: "Unblock Fay", exact: true }).click();
+  await page.getByText("Fay is unblocked").waitFor();
+  await page.getByRole("button", { name: "Block Fay", exact: true }).waitFor();
+
+  await page.getByRole("link", { name: "Chat" }).click();
+  await page.getByRole("button", { name: "Delete the whole chat of Green toy car" }).click();
+  await page.getByRole("button", { name: /Delete all of it/ }).click();
+  await page.getByText("Nobody has written anything today.").waitFor();
+  await visitor.getByText("Second words").first().waitFor({ state: "detached" });
+}, 45_000);
+
+test("an admin is offered no bid and no items, deletes a lot, and lands on the main page after signing out", async () => {
+  const boss = await room.admin("boss");
+  const page = await visit("/lots/lantern", { cookie: boss.cookie });
+  await page.getByText("You run this sale").waitFor();
+  expect(await page.getByRole("button", { name: /^Bid \$/ }).count()).toBe(0);
+  await page.getByRole("button", { name: /Your menu/ }).click();
+  expect(await page.getByRole("link", { name: "Your items" }).count()).toBe(0);
+  await page.getByRole("link", { name: "Admin", exact: true }).click();
+  await page.getByRole("link", { name: "Lots", exact: true }).click();
+  await page.getByRole("button", { name: "Delete Second radio" }).click();
+  await page.getByRole("button", { name: "Delete it? Delete Second radio" }).click();
+  await page.getByText("Second radio is deleted.").waitFor();
+  await page.getByRole("switch", { name: "Second radio is on sale" }).waitFor({ state: "detached" });
+  await page.getByRole("button", { name: /Your menu/ }).click();
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.waitForURL(`${SITE}/`);
+  await page.getByRole("button", { name: "Register" }).waitFor();
+}, 45_000);
+
 test("the admin pages show nothing to anyone else", async () => {
   const page = await visit("/admin/people", { cookie: (await room.member("Eve")).cookie });
   await page.getByText("Only admins can see this page.").waitFor();

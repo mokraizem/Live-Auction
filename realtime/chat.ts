@@ -64,3 +64,5 @@ export async function removeMessage(sql: Sql, id: string) {
   const [row] = await sql`delete from messages where id = ${id} returning item`;
   return row?.item as string | undefined;
 }
+
+export const clearChat = (sql: Sql, item: string) => sql`delete from messages where item = ${item}`;

@@ -6,10 +6,10 @@ import { Server, type Socket } from "socket.io";
 import { z } from "zod";
 import { KINDS, REACTIONS, type Bidder, type ClientEvents, type Reply, type ServerEvents } from "../lib/messages.ts";
 import { accountRoutes, personName } from "./accounts.ts";
-import { bidsOf, block, isAdmin, latestMessages, listItems, listPeople, overview, putOnSale, saveItem } from "./admin.ts";
+import { bidsOf, block, deleteItem, isAdmin, listChats, listItems, listPeople, openChat, overview, putOnSale, saveItem } from "./admin.ts";
 import { claimsOf, forgetSales, keepClaims, lotsOf, openDue, ownedBy, placeBid, readBoard, readLot, readSold, settleDue, SOLD_SHOWN, type Closed } from "./auction.ts";
 import { clusterOver } from "./cluster.ts";
-import { forgetOld, react, readChat, removeMessage, say } from "./chat.ts";
+import { clearChat, forgetOld, react, readChat, removeMessage, say } from "./chat.ts";
 import { demoBid, demosAt, seatDemos } from "./demo.ts";
 import { cookieFor, createSession, deleteExpired, endSession, findGuest, livingSessions, rename, renewSession, secretFrom, takenPaddles, readMe, takePaddle, type Guest } from "./guests.ts";
 import { Limit } from "./limit.ts";
@@ -64,11 +64,14 @@ const shapes = {
     again: z.boolean(),
   }),
   "admin:sale": z.strictObject({ slug, on: z.boolean() }),
+  "admin:delete": z.strictObject({ slug }),
   "admin:people": z.strictObject({ search: z.string().max(100).transform((s) => s.trim()) }),
   "admin:person": z.strictObject({ id: z.uuid() }),
   "admin:block": z.strictObject({ id: z.uuid(), on: z.boolean() }),
-  "admin:chat": z.strictObject({}),
+  "admin:chats": z.strictObject({}),
+  "admin:chat": z.strictObject({ item: slug }),
   "admin:remove": z.strictObject({ id: z.uuid() }),
+  "admin:clear": z.strictObject({ item: slug }),
 };
 type Shapes = typeof shapes;
 type Event = keyof Shapes;
@@ -366,6 +369,14 @@ export async function startServer(sql: Sql, port: number, { demo = false } = {})
       return { ok: true };
     },
 
+    "admin:delete": async (_, { slug }) => {
+      const reason = await putOnSale(sql, slug, false);
+      if (reason) return { ok: false, reason };
+      await itemChanged(slug); // whoever is in the room sees it end
+      await deleteItem(sql, slug);
+      return { ok: true };
+    },
+
     "admin:people": async (_, { search }) => ({ ok: true, people: await listPeople(sql, search, await online()) }),
 
     "admin:person": async (_, { id }) => {
@@ -380,12 +391,20 @@ export async function startServer(sql: Sql, port: number, { demo = false } = {})
       return { ok: true };
     },
 
-    "admin:chat": async () => ({ ok: true, messages: await latestMessages(sql) }),
+    "admin:chats": async () => ({ ok: true, chats: await listChats(sql) }),
+
+    "admin:chat": async (_, { item }) => ({ ok: true, messages: await openChat(sql, item) }),
 
     "admin:remove": async (_, { id }) => {
       const item = await removeMessage(sql, id);
       if (!item) return { ok: false, reason: "not-found" };
       io.to(chatRoom(item)).emit("chat:removed", { item, id });
+      return { ok: true };
+    },
+
+    "admin:clear": async (_, { item }) => {
+      await clearChat(sql, item);
+      io.to(chatRoom(item)).emit("chat:cleared", { item });
       return { ok: true };
     },
   };

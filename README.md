@@ -14,7 +14,7 @@ A live auction in the browser. Everyone in the room sees the same price and the 
 - **Watch** lots from a tray that follows you, and hear when you are outbid.
 - **See how a tie is settled:** drag two bids along a time line and let the server's own rule decide.
 - **Pull the plug:** a button cuts your connection, so you can watch the page catch up again.
-- **Run it:** admins add and stop lots, see everyone's items and bids, remove messages and block people.
+- **Run it:** admins add, stop and delete lots, see everyone's items and bids, delete messages or whole chats, and block people. They cannot bid.
 
 Bidders marked "(demo)" are run by the server, so the room is never empty.
 

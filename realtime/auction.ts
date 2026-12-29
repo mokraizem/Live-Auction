@@ -28,8 +28,9 @@ export async function placeBid(
     }
 
     // clock_timestamp(), because now() is when the transaction began, before the wait above.
-    const [guest] = await tx`select name, paddle from guests where id = ${guestId} and expires_at > clock_timestamp() and not blocked`;
+    const [guest] = await tx`select name, paddle, role from guests where id = ${guestId} and expires_at > clock_timestamp() and not blocked`;
     if (!guest) return { refused: "signed-out" };
+    if (guest.role === "admin") return { refused: "not-allowed" }; // they run the sale
     if (!guest.name) return { refused: "no-paddle" };
 
     const [{ late }] = (await tx`select ${lot.ends_at}::timestamptz <= clock_timestamp() as late`) as unknown as [{ late: boolean }];
@@ -62,7 +63,7 @@ export type Closed = { lot: number; item: string; version: number; winner: Winne
 /** The highest bidder below a price, at their own highest bid. Accounts and demo bidders never expire, so they are there to keep it; a guest has to sign in first. */
 const nextBidder = (sql: Sql | TransactionSql, lot: number, below: number) => sql`
   select guest, max(cents) as cents, expires_at = 'infinity' as keeps from bids join guests on guests.id = guest
-  where lot = ${lot} and not blocked and expires_at > clock_timestamp()
+  where lot = ${lot} and not blocked and role <> 'admin' and expires_at > clock_timestamp()
   group by guest, expires_at having max(cents) < ${below} order by cents desc limit 1`;
 
 /** Closes every lot whose time is up, and passes on every lot whose winner did not sign in. The times are in the database, so a restart forgets nothing. */
@@ -89,7 +90,8 @@ export async function settleDue(sql: Sql): Promise<{ closed: Closed; guests: str
 export async function keepClaims(sql: Sql, account: string): Promise<Closed[]> {
   const lots = await sql`
     update lots set claim_until = null, settled_at = clock_timestamp(), version = version + 1
-    where leader = ${account} and claim_until > clock_timestamp() returning *`;
+    where leader = ${account} and claim_until > clock_timestamp()
+      and not exists (select from guests where id = ${account} and role = 'admin') returning *`;
   return Promise.all(lots.map((lot) => describe(sql, lot)));
 }
 
@@ -114,7 +116,7 @@ export async function claimsOf(sql: Sql, guest: string): Promise<Claim[]> {
 /** What someone won, newest first. */
 export async function ownedBy(sql: Sql, guest: string): Promise<Owned[]> {
   return sql<Owned[]>`
-    select lots.id as lot, item, title, kind, made, picture, price_cents as cents, (extract(epoch from settled_at) * 1000)::float8 as at
+    select lots.id as lot, item, title, kind, made, picture, deleted, price_cents as cents, (extract(epoch from settled_at) * 1000)::float8 as at
     from lots join items on slug = item where leader = ${guest} and settled_at is not null order by settled_at desc limit 200`;
 }
 
@@ -155,7 +157,7 @@ export async function readLot(sql: Sql | TransactionSql, item: string): Promise<
   const [row] = await sql`
     select lots.*, title, kind, made, condition, picture, again and on_sale as again, start_cents, step_cents,
       ${winnerOf(sql)} as winner, ${lastBids(sql)} as bids
-    from lots join items on slug = item where item = ${item} order by id desc limit 1`;
+    from lots join items on slug = item where item = ${item} and not deleted order by id desc limit 1`;
   if (!row) return undefined;
   return {
     lot: row.id,
@@ -211,7 +213,7 @@ export async function readSold(sql: Sql, most: number, lot?: number): Promise<Sa
     select lots.*, title, kind, picture, start_cents, step_cents, ${winnerOf(sql)} as winner, ${lastBids(sql)} as bids,
       exists (select from bids where lot = lots.id and cents > price_cents) as passed
     from lots join items on slug = item
-    where settled_at is not null and price_cents is not null ${lot ? sql`and id = ${lot}` : sql``}
+    where settled_at is not null and price_cents is not null and not deleted ${lot ? sql`and id = ${lot}` : sql``}
     order by settled_at desc limit ${most}`;
   return rows.map((row) => ({
     lot: row.id,

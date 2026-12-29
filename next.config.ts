@@ -13,5 +13,7 @@ export default {
       ],
     },
   ],
+  // Vercel does not resize pictures for a project of several services yet. Ours are small WebP files already.
+  images: { unoptimized: true },
   experimental: { optimizePackageImports: ["@phosphor-icons/react"] },
 } satisfies NextConfig;
