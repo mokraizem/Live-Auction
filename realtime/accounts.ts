@@ -3,7 +3,7 @@ import type { Sql } from "postgres";
 import { z } from "zod";
 import { isAdmin } from "./admin.ts";
 import { cookieFor, createPasswordLink, createSession, endSession, findAccount, findGuest, isPasswordLink, makeAccount, mergeGuest, secretFrom, setPassword } from "./guests.ts";
-import { Limit } from "./limit.ts";
+import { Limit, triesLeft } from "./limit.ts";
 import { mailPasswordLink } from "./mail.ts";
 import { hashPassword, isPassword } from "./passwords.ts";
 import { removePhoto, saveItemPicture, savePhoto, typeOf } from "./pictures.ts";
@@ -36,12 +36,7 @@ export function accountRoutes(
     itemChanged: (slug: string) => Promise<void>;
   },
 ) {
-  const limits = {
-    tries: new Limit(0.2, 10), // register, sign in and passwords, per address
-    signins: new Limit(1 / 30, 8), // per account, from anywhere
-    links: new Limit(1 / 300, 3), // mails, per account
-    uploads: new Limit(0.1, 10), // per person
-  };
+  const uploads = new Limit(0.1, 10); // per person
 
   const answer = (res: ServerResponse, status: number, body: object = {}) => void res.writeHead(status, { "Content-Type": "application/json" }).end(JSON.stringify(body));
   const refuse = (res: ServerResponse, status: number, reason: Reason) => answer(res, status, { reason });
@@ -57,7 +52,8 @@ export function accountRoutes(
   }
 
   const actions = {
-    async register(req: IncomingMessage, res: ServerResponse, { email, name, password }: z.output<typeof shapes.register>) {
+    async register(req: IncomingMessage, res: ServerResponse, { email, name, password }: z.output<typeof shapes.register>, address: string) {
+      if (!(await triesLeft(sql, `register ${address}`, 10, 24 * 60))) return refuse(res, 429, "slow-down"); // there are only 999 paddles
       let guest = await findGuest(sql, secretFrom(req.headers.cookie));
       if (guest?.account) return refuse(res, 409, "signed-in");
       guest ??= await findGuest(sql, await createSession(sql));
@@ -70,8 +66,9 @@ export function accountRoutes(
       answer(res, 201);
     },
 
-    async signin(req: IncomingMessage, res: ServerResponse, { email, password }: z.output<typeof shapes.signin>) {
-      if (!limits.signins.allows(email)) return refuse(res, 429, "slow-down");
+    async signin(req: IncomingMessage, res: ServerResponse, { email, password }: z.output<typeof shapes.signin>, address: string) {
+      // Few tries from one address, and more from all together, so a stranger cannot easily lock the owner out.
+      if (!(await triesLeft(sql, `signin ${email} ${address}`, 10, 15)) || !(await triesLeft(sql, `signin ${email}`, 50, 15))) return refuse(res, 429, "slow-down");
       const account = await findAccount(sql, email);
       if (!(await isPassword(password, account?.password_hash))) return refuse(res, 401, "wrong");
       if (account!.blocked) return refuse(res, 403, "blocked");
@@ -80,7 +77,7 @@ export function accountRoutes(
 
     /** Says the same whether or not there is an account, unless it is your own. */
     async link(req: IncomingMessage, res: ServerResponse, { email }: z.output<typeof shapes.link>) {
-      if (!limits.links.allows(email)) return refuse(res, 429, "slow-down");
+      if (!(await triesLeft(sql, `link ${email}`, 3, 15))) return refuse(res, 429, "slow-down");
       const send = async () => {
         const account = await findAccount(sql, email);
         if (account && !account.blocked) await mailPasswordLink(email, account.name, await createPasswordLink(sql, account.id));
@@ -115,7 +112,7 @@ export function accountRoutes(
     const guest = await findGuest(sql, secretFrom(req.headers.cookie));
     if (!guest?.account || guest.blocked) return refuse(res, 401, "signed-out");
     if (slug && !(await isAdmin(sql, guest.id))) return refuse(res, 403, "not-allowed");
-    if (!limits.uploads.allows(guest.id)) return refuse(res, 429, "slow-down");
+    if (!uploads.allows(guest.id)) return refuse(res, 429, "slow-down");
     if (req.method === "DELETE" && !slug) await removePhoto(sql, guest.id);
     else if (req.method === "PUT") {
       const bytes = await bodyOf(req, slug ? PICTURE_BYTES : PHOTO_BYTES);
@@ -130,13 +127,13 @@ export function accountRoutes(
   }
 
   return {
-    prune: () => Object.values(limits).forEach((limit) => limit.prune()),
+    prune: () => uploads.prune(),
 
     async handle(req: IncomingMessage, res: ServerResponse, address: string, page: string | undefined, item: string | undefined) {
       res.setHeader("Cache-Control", "no-store");
       if (page === "photo" || (page === "picture" && item)) return picture(req, res, page === "photo" ? undefined : item);
       if (req.method !== "POST" || !page || !Object.hasOwn(shapes, page)) return void res.writeHead(404).end();
-      if (!limits.tries.allows(address)) return refuse(res, 429, "slow-down");
+      if (!(await triesLeft(sql, `account ${address}`, 30, 15))) return refuse(res, 429, "slow-down");
       const body = await bodyOf(req, JSON_BYTES);
       let json: unknown;
       try {
@@ -145,7 +142,7 @@ export function accountRoutes(
       const action = page as keyof typeof shapes;
       const parsed = shapes[action].safeParse(json);
       if (!parsed.success) return refuse(res, 400, "invalid");
-      await actions[action](req, res, parsed.data as never);
+      await actions[action](req, res, parsed.data as never, address);
     },
   };
 }

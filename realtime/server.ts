@@ -12,7 +12,7 @@ import { clusterOver } from "./cluster.ts";
 import { clearChat, forgetOld, react, readChat, removeMessage, say } from "./chat.ts";
 import { demoBid, demosAt, seatDemos } from "./demo.ts";
 import { cookieFor, createSession, deleteExpired, endSession, findGuest, livingSessions, rename, renewSession, secretFrom, takenPaddles, readMe, takePaddle, type Guest } from "./guests.ts";
-import { Limit } from "./limit.ts";
+import { Limit, triesLeft } from "./limit.ts";
 import { readPicture } from "./pictures.ts";
 
 const SOCKETS_PER_GUEST = 5;
@@ -270,6 +270,7 @@ export async function startServer(sql: Sql, port: number, { demo = false } = {})
     "clock:read": () => ({ ok: true, now: Date.now() }),
 
     "guest:join": async (socket, bidder) => {
+      if (!(await triesLeft(sql, `paddle ${addressOf(socket.request)}`, 30, 24 * 60))) return { ok: false, reason: "slow-down" }; // there are only 999
       const reason = await takePaddle(sql, socket.data.guest, bidder);
       if (reason) return { ok: false, reason };
       await updateWindows(socket.data.guest); // every window this guest has open now holds the same paddle

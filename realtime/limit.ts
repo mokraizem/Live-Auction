@@ -1,5 +1,7 @@
+import type { Sql } from "postgres";
+
 /** Lets each key through `perSecond` times a second on average, and up to `burst` at once. */
-// shortcut: counted in memory, so each server counts for itself; move it to a shared store when there are many.
+// Counted in memory, so each server counts for itself. For what someone could guess or fill up, use triesLeft.
 export class Limit {
   #seen = new Map<string, { left: number; at: number }>();
   #perSecond: number;
@@ -25,4 +27,13 @@ export class Limit {
   prune(now = Date.now()) {
     for (const key of this.#seen.keys()) if (this.#left(key, now) >= this.#burst) this.#seen.delete(key);
   }
+}
+
+/** Counts a try in the database, and says whether it is one of the first `most` within these minutes. */
+export async function triesLeft(sql: Sql, key: string, most: number, minutes: number) {
+  const [row] = await sql`
+    insert into tries as t values (${key}, 1, now() + ${minutes} * interval '1 minute')
+    on conflict (key) do update set count = case when t.until > now() then t.count + 1 else 1 end, until = case when t.until > now() then t.until else excluded.until end
+    returning count`;
+  return row!.count <= most;
 }

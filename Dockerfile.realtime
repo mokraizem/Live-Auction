@@ -1,5 +1,5 @@
-# The socket server as Vercel runs it. vercel.json points here; on the PC, compose.yaml uses Dockerfile.
-FROM node:26-alpine
+# The socket server and the daily backup as Vercel runs them. vercel.json points here; on the PC, compose.yaml uses Dockerfile.
+FROM node:26-alpine AS base
 WORKDIR /app
 COPY package.json package-lock.json ./
 # The packages of the pages are not needed here, and a small image starts sooner.
@@ -8,5 +8,11 @@ COPY realtime ./realtime
 COPY lib ./lib
 COPY db ./db
 ENV NODE_ENV=production
+
+FROM base AS backup
+RUN apk add --no-cache postgresql18-client
+USER node
+
+FROM base AS server
 USER node
 CMD ["node", "realtime/main.ts"]

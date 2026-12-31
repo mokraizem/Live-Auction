@@ -30,7 +30,7 @@ export async function createSession(sql: Sql, guest?: string) {
 
 export type Guest = { id: string; session: string; me: Bidder | null; account: Account | null; blocked: boolean };
 
-export const toBidder = ({ name, paddle, photo }: { name?: string; paddle?: number; photo?: string | null }): Bidder | null =>
+const toBidder = ({ name, paddle, photo }: { name?: string; paddle?: number; photo?: string | null }): Bidder | null =>
   name ? { name, paddle: paddle!, ...(photo && { photo }) } : null;
 
 /** The person behind a secret, or undefined if there is no live session. */
@@ -76,6 +76,7 @@ export async function deleteExpired(sql: Sql) {
   await sql`delete from guests where expires_at <= now()`;
   await sql`delete from sessions where expires_at <= now()`;
   await sql`delete from password_links where expires_at <= now()`;
+  await sql`delete from tries where until <= now()`;
   await sql`delete from pictures where not exists (select from guests where photo = pictures.id) and not exists (select from items where picture = '/pictures/' || pictures.id)`;
 }
 

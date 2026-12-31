@@ -5,6 +5,9 @@ export const connect = (url: string) => postgres(url, { onnotice: () => {} });
 
 const folder = new URL("../db/", import.meta.url);
 
+/** Where the database is. A direct connection, and online one that checks the server's certificate: "require" alone encrypts, but would trust anybody. */
+export const databaseUrl = () => (process.env.DATABASE_URL_UNPOOLED ?? process.env.DATABASE_URL!).replace("sslmode=require", "sslmode=verify-full&sslrootcert=system");
+
 /** Runs the .sql files in db/ that have not run yet, in order. */
 export async function migrate(sql: Sql) {
   const files = (await readdir(folder)).filter((f) => f.endsWith(".sql")).sort();

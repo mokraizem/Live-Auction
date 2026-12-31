@@ -15,7 +15,7 @@ const TOP = 36;
 const BOTTOM = 34;
 
 /** About four round prices between two amounts. */
-export function ticks(low: number, high: number) {
+function ticks(low: number, high: number) {
   const rough = (high - low) / 3;
   const power = 10 ** Math.floor(Math.log10(rough));
   const step = [1, 2, 5, 10].map((n) => n * power).find((n) => n >= rough)!;

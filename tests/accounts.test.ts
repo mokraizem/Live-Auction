@@ -61,8 +61,30 @@ test("the password is kept as a hash, and only the right one opens the account",
 
 test("guessing a password is slowed down per account, from however many addresses", async () => {
   await room.member("cat");
-  const tries = await Promise.all(Array.from({ length: 12 }, () => room.account("signin", { email: "cat@example.com", password: "guess" })));
-  expect(tries.filter((r) => r.status === 429).length).toBeGreaterThanOrEqual(4);
+  const guess = (headers = {}) => room.account("signin", { email: "cat@example.com", password: "guess" }, "", "POST", headers);
+  const slowed = async (tries: Promise<Response>[]) => (await Promise.all(tries)).filter((r) => r.status === 429).length;
+  const from = { "x-forwarded-for": "203.0.113.1" };
+  expect(await slowed(Array.from({ length: 14 }, () => guess(from)))).toBe(4);
+  expect((await room.account("signin", { email: "cat@example.com", password: "correct horse" })).status).toBe(200); // that did not lock the owner out
+  await (await room.restart())();
+  expect((await guess(from)).status).toBe(429); // a restart forgets nothing
+  expect(await slowed(Array.from({ length: 45 }, () => guess()))).toBeGreaterThanOrEqual(5);
+  await room.sql`update tries set until = now()`;
+  expect((await guess(from)).status).toBe(401);
+  await room.everyMinute();
+  expect(await room.sql`select from tries where until <= now()`).toHaveLength(0);
+});
+
+test("one address cannot use up the accounts, the paddles or the calls", async () => {
+  const from = { "x-forwarded-for": "203.0.113.2" };
+  const register = (i: number) => room.account("register", { email: `many${i}@example.com`, name: "Many", password: "correct horse" }, "", "POST", from);
+  const made = await Promise.all(Array.from({ length: 12 }, (_, i) => register(i)));
+  expect(made.map((r) => r.status).sort()).toEqual([...Array(10).fill(201), 429, 429]);
+  const checks = await Promise.all(Array.from({ length: 20 }, () => room.account("check", { secret: "a".repeat(43) }, "", "POST", from)));
+  expect(checks.filter((r) => r.status === 429)).toHaveLength(2);
+  await room.sql`insert into tries values ('paddle 203.0.113.2', 30, now() + interval '1 day')`;
+  const guest = await room.socket({ cookie: await room.cookie(), ...from });
+  expect(await guest.emitWithAck("guest:join", { name: "Many", paddle: 990 })).toEqual({ ok: false, reason: "slow-down" });
 });
 
 test("other sites cannot register, sign in or upload, and odd messages are refused", async () => {

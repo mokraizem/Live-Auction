@@ -2,14 +2,14 @@ import type { NextConfig } from "next";
 
 export default {
   poweredByHeader: false,
-  // No other site may put ours in a frame, or learn which page a visitor came from.
+  // No other site learns which page a visitor came from. What a page may load is in proxy.ts.
   headers: async () => [
     {
       source: "/(.*)",
       headers: [
-        { key: "Content-Security-Policy", value: "frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'" },
         { key: "X-Content-Type-Options", value: "nosniff" },
         { key: "Referrer-Policy", value: "same-origin" },
+        { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
       ],
     },
   ],

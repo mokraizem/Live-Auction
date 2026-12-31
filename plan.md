@@ -2,7 +2,7 @@
 
 ("Live Auction" is the name of the folder and the repo.)
 
-Last updated: 2026-12-29. Status: **everything is built and online, password mails included.**
+Last updated: 2026-12-31. Status: **everything is built and online. The security round (step 12) waits for its push.**
 
 A real-time auction site where many people bid on the same object at once. Everyone sees the same price and the same clock, and the server decides who won. It is a portfolio piece, so it uses play money, a guest can bid within seconds, and the hard parts are visible to a visitor, not hidden in the code.
 
@@ -56,7 +56,7 @@ Versions are the current releases checked on 2026-12-27. They get pinned exactly
 | Part | Choice | Why |
 |---|---|---|
 | Front end | Next.js 16.5.3, React 19.3.1 | Lot pages arrive as finished HTML, so they load fast and share well. |
-| Language | TypeScript 6.0.3 | Version 7 is out, but the Next.js docs still mark the build check it relies on as experimental. No benefit at this size. |
+| Language | TypeScript 7.1.2 | The fast compiler. `next build` uses it by default now, so the reason to wait is gone. |
 | Styling | CSS Modules and CSS variables | Nested corner radii are one `calc()`. No framework defaults to fight, no dependency. |
 | Icons | Phosphor 2.1.10 (MIT) | One family with outline and solid versions, and a real icon for each kind of object. Apple's SF Symbols may not be used on websites. |
 | Real-time | Socket.IO 4.8.4 in its own Node process | Rooms, acknowledgements and reconnection built in. |
@@ -94,6 +94,7 @@ public/         lots/ (pictures, credits) and models/ (3D)
 tests/          Vitest, with Playwright in browser.test.ts
 docs/           the recording in the README
 Dockerfile.realtime  vercel.json   for Vercel
+proxy.ts    what a page may load and run
 Dockerfile  compose.yaml  Caddyfile  dev.bat  plan.md
 ```
 
@@ -190,7 +191,7 @@ The five libraries overlap, and two of them moving the same element will fight. 
 |---|---|---|
 | **Lenis** 1.3.32 | Smooth wheel scrolling on the home page | The lot page. Bidding needs plain, instant scrolling. |
 | **GSAP** 3.15.1 | Scroll-driven scenes: the hero shrinking into the header, and "Two bids" standing still while the scroll runs its clock (ScrollTrigger) | Buttons, lists, drawers |
-| **Motion** 15.0.3 | React interface state: rows changing order, items entering and leaving, the tray, drag to tray, the paddle | Scroll scenes |
+| **Motion** 15.1.0 | React interface state: rows changing order, items entering and leaving, the tray, drag to tray, the paddle | Scroll scenes |
 | **Anime.js** 5.1.0 | Small precise details: rolling digits, drawing the price line, the "Sold" stamp, the connection pulse | Layout or anything React adds and removes |
 | **Three.js** 0.188.0 | The object you can turn around: one in the hero, one on each lot page | Backgrounds, particles, decoration, cards |
 
@@ -367,6 +368,7 @@ Signing in, passwords and pictures go over plain HTTPS (`/account/…`), because
 - `sessions`: one per browser. Hash of the secret, expiry.
 - `password_links`: hash of the mailed secret, for 30 minutes.
 - `pictures`: profile photos and pictures of added lots.
+- `tries`: how often someone tried to sign in, register and so on.
 - `relay`, `beat`: how several servers work as one.
 - `items`: the objects, with start price, step and how long a sale runs.
 - `lots`: one row per sale of an item. Price, leader, close, version.
@@ -391,16 +393,17 @@ There is no such thing as an unauthenticated socket here. No system can be prove
 8. **Limits.** 5 chat messages at once, then one every 2 seconds. 5 bids and 20 messages per second per guest, 5 sockets per guest, and per address 60 new sockets and 12 new sessions a minute. A flood or a message our pages never send ends the connection.
 9. **Ending a session** disconnects all its sockets at once.
 
-10. **Passwords** are kept as Argon2id hashes. Guessing is slowed down per address and per account. A wrong email and a wrong password get the same answer.
+10. **Passwords** are kept as Argon2id hashes. Signing in: 10 tries per address and account in 15 minutes, and 50 per account from all addresses together. All account calls: 30 per address in 15 minutes. New accounts: 10 per address a day, paddles 30. Password mails: 3 per account in 15 minutes. These are counted in the database, so they hold across all servers and after a restart. A wrong email and a wrong password get the same answer.
 11. **Changing a password** needs the link sent by mail. It works once, for 30 minutes, and signs every browser out. Its secret stands behind the `#`, so it is in no log.
 12. **Admins** are made only by someone with access to the database, never through the site. Every admin action checks the role again. Admins cannot be blocked, cannot bid, and are skipped when a lot passes to the next bidder. A deleted lot keeps its row, so what people won stays theirs.
 13. **Pictures** are checked by their content, limited in size, and served so that a browser can only show them.
-14. **Frames:** no other site can put this one in a frame.
-15. **The database** answers only our own server. Neon can also serve tables over the web, so every table has row security on, which hides all rows from any other role.
+14. **Pages** run only scripts that carry a random number made for that visit, load nothing from other sites, and cannot be put in a frame (`proxy.ts`).
+15. **The database** answers only our own server. Neon can also serve tables over the web, so every table has row security on, which hides all rows from any other role. Our server checks the database's certificate, so nobody can pose as it.
+16. **Backup.** Every day at 03:00 UTC Vercel saves the whole database in a private store, and the newest 14 are kept. A test restores one. Sessions and open password links are left out, so after a restore everybody signs in again.
 
 `tests/security.test.ts`, `chat`, `accounts`, `admin` and `servers` try to break them. Rule 5 was checked on 2026-12-28 with the production build over HTTPS here, and with a small trial on Vercel.
 
-**Known limits.** Each server counts limits for itself. A blocked guest can come back as a new guest by clearing their cookies; a blocked account cannot. An email address is not checked when someone registers, so a typo means no password link.
+**Known limits.** Limits on messages, bids, new sessions and uploads are counted by each server for itself. A blocked guest can come back as a new guest by clearing their cookies; a blocked account cannot. An email address is not checked when someone registers, so a typo means no password link.
 
 **Demo bidders** (`realtime/demo.ts`) are five guests whose names end in "(demo)", which visitors cannot type. Three sit at each object. They use the same bid function as people, and each stops at a private limit, 15 to 60 percent over the start price. They answer a person within seconds, bid less when three or more real people are in the room, never write in the chat, and are not counted as people. Sales older than a week are deleted, since demo bidders keep making new ones.
 
@@ -421,7 +424,7 @@ Only Docker Desktop is needed on the PC. No Node, no npm, no Postgres.
 
 The realtime server applies new files from `db/` when it starts, so no separate service is needed for that.
 
-- One `Dockerfile`, shared by both app services. `Dockerfile.realtime` is the small one Vercel builds for the socket server.
+- One `Dockerfile`, shared by both app services. `Dockerfile.realtime` is the small one Vercel builds for the socket server and the daily backup.
 - `docker compose up --watch` copies edits into the containers. The files then change inside Linux, so Next.js and Node notice without polling.
 - The site is reachable only from this PC (`127.0.0.1`).
 - `node_modules` stays inside the image and never appears on `E:`.
@@ -460,7 +463,8 @@ Each step ends with something you can open or run, the git commands, and an upda
 - [x] **8. Checks.** Speed targets, keyboard and screen reader, Firefox and Safari's engine, the slop checklist. Browser tests are part of `dev test`. Not checked: a real phone, a real Safari, a person using a screen reader, and 3D in Firefox (no graphics card where it was tested).
 - [x] **9. Accounts, roles, name.** Register and sign in, the notice and the 5 minutes for guests, your items, settings, photos, password by mail, admin area with chat moderation and blocking. Name: Going Twice. Icon: two raised paddles.
 - [x] **10. Production.** Test page removed, several socket servers as one, Vercel files, checked over HTTPS, README with a recording.
-- [x] **11. Online.** Database and repo connected, live since 2026-12-29. Every push to `main` goes online by itself. Pictures are sent as they are (`images.unoptimized`), because Vercel does not resize them for a project of several services..
+- [x] **11. Online.** Database and repo connected, live since 2026-12-29. Every push to `main` goes online by itself. Pictures are sent as they are (`images.unoptimized`), because Vercel does not resize them for a project of several services.
+- [ ] **12. Security round.** Checked: keys and passwords in the code and all of its history, who sees what, forms, sign-in limits, HTTPS, hashing, database, debug mode, error messages, packages, unused code. Added: limits in the database, a content policy, certificate check, daily backup. Left: push, then run the backup once by hand and see the file in the store.
 
 Motion is used from step 4, since the paddle needs it. The heavier scroll work waits until the site is good without it.
 
@@ -483,6 +487,6 @@ Motion is used from step 4, since the paddle needs it. The heavier scroll work w
 
 **AI slop:** [Merriam-Webster's word of the year, PBS](https://www.pbs.org/newshour/nation/merriam-websters-word-of-the-year-for-2025-is-ais-slop) · [Signs of AI slop in UI design](https://supercharge.design/blog/60-signs-of-ai-slop-in-ui-design) · [Refero's anti-slop list](https://raw.githubusercontent.com/referodesign/refero_skill/f78b4eccf112d7a179b92afeafdd7e8684560ac2/references/anti-ai-slop.md)
 
-**Vercel:** [WebSockets](https://vercel.com/docs/functions/websockets) · [Services](https://vercel.com/docs/services) · [Containers](https://vercel.com/docs/functions/runtimes/container)
+**Vercel:** [WebSockets](https://vercel.com/docs/functions/websockets) · [Services](https://vercel.com/docs/services) · [Containers](https://vercel.com/docs/functions/runtimes/container) · [Schedules](https://vercel.com/docs/schedules/handle-runs) · [Private Blob](https://vercel.com/docs/vercel-blob/private-storage) · [Neon plans](https://neon.com/docs/introduction/plans)
 
 **Stack:** [Socket.IO with Next.js](https://socket.io/how-to/use-with-nextjs) · [Next.js in Docker](https://docs.docker.com/guides/nextjs/develop) · [Next.js `useTypeScriptCli`](https://nextjs.org/docs/app/api-reference/config/next-config-js/useTypeScriptCli) · [Auction bidding on Postgres](https://encore.dev/articles/marketplace-auction-bidding-backend)

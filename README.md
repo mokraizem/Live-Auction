@@ -61,10 +61,23 @@ Without Windows: copy `.env.example` to `.env`, then `docker compose up --build 
 | `MAIL_USER` | The Gmail address that sends the password mails |
 | `MAIL_PASSWORD` | An [app password](https://support.google.com/accounts/answer/185833) of that account. Mark it as sensitive |
 
+A private Blob store, connected under Storage too, holds the daily backup. `BLOB_READ_WRITE_TOKEN` comes with it.
+
 To make the first admin online, register on the site, open the database in Neon, and run this in its SQL editor:
 
 ```sql
 update guests set role = 'admin' where email = 'you@example.com';
+```
+
+### Bring a backup back
+
+Every day at 03:00 UTC the database is saved to the private store, and the newest 14 files are kept. This replaces everything in the database with what is in the file:
+
+1. In Vercel, open Storage, then `going-twice-backups`, and download a file from `database/` into this folder. Never commit it.
+2. Copy the direct connection address from Neon and run, with that address and file name:
+
+```
+docker run --rm -v "${PWD}:/backup" postgres:18-alpine pg_restore --clean --if-exists --no-owner --single-transaction --dbname="ADDRESS" /backup/FILE.dump
 ```
 
 The 3D objects are free models from Khronos, credited in [`public/lots/CREDITS.md`](public/lots/CREDITS.md).

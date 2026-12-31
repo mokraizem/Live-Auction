@@ -71,6 +71,7 @@ export function PaddleDialog({ bidCents, onDone, onClose }: Props) {
     if (reply?.reason === "paddle-taken") setTaken((all) => new Set(all).add(number));
     setProblem(
       reply?.reason === "paddle-taken" ? `Someone just took paddle ${number}. Pick another.`
+      : reply?.reason === "slow-down" ? "Too many paddles were taken from your network today. Sign in, or come back tomorrow."
       : reply?.reason === "invalid" ? "Use 1 to 20 letters or numbers for your name."
       : reply?.reason === "has-paddle" ? "You already have a paddle in another window. Reload this page to use it."
       : "That did not go through. Try again.",

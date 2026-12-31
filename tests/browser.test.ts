@@ -35,6 +35,7 @@ async function visit(path: string, { cookie, ...options }: BrowserContextOptions
   const page = await context.newPage();
   page.setDefaultTimeout(10_000);
   page.on("pageerror", (error) => broken.push(`${path}: ${error}`));
+  page.on("console", (said) => /Content.Security.Policy/i.test(said.text()) && broken.push(`${path}: ${said.text()}`));
   await page.goto(SITE + path);
   return page;
 }
@@ -170,6 +171,20 @@ test("the switch changes light to dark, and the choice is there from the first m
   expect(await answer!.text()).toContain('data-theme="dark"');
   await page.getByRole("button", { name: "Switch between light and dark" }).click();
   await vi.waitFor(async () => expect(await paper()).toBe(light), 3000);
+}, 20_000);
+
+test("a script slipped into a page does not run", async () => {
+  const page = await visit("/");
+  const ran = await page.evaluate(() => {
+    document.body.insertAdjacentHTML("beforeend", `<img src="/nothing" onerror="window.hacked = true">`);
+    const script = document.createElement("script");
+    script.textContent = "window.hacked = true";
+    script.type = "module";
+    document.body.append(script);
+    return new Promise((done) => setTimeout(() => done("hacked" in window), 500));
+  });
+  expect(ran).toBe(false);
+  expect(broken.splice(0).length).toBeGreaterThan(0); // the browser said why
 }, 20_000);
 
 test("the admin pages show nothing to anyone else", async () => {

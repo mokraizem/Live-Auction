@@ -4,7 +4,7 @@ import {
 import type { Icon } from "@phosphor-icons/react";
 import type { View } from "./viewer.ts";
 
-export type Part = { name: string; note: string; icon: Icon; point: View["at"]; view: View };
+type Part = { name: string; note: string; icon: Icon; point: View["at"]; view: View };
 
 type Thing = {
   home: View; // the same framing as public/lots/*.webp, so the 3D view replaces the picture without a jump

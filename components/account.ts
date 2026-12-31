@@ -2,7 +2,7 @@ import type { Reason } from "../realtime/accounts.ts";
 
 const problems: Record<Reason | "no-answer", string> = {
   invalid: "Check what you typed. A name has up to 20 letters or numbers, a password at least 10 characters.",
-  "slow-down": "That was too many tries. Wait a minute, then try again.",
+  "slow-down": "That was too many tries. Try again in 15 minutes.",
   wrong: "That email and password do not belong together.",
   blocked: "This account is blocked.",
   "email-taken": "There is an account with that email already. Sign in instead.",

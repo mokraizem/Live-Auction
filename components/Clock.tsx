@@ -33,7 +33,7 @@ export function useSecondsLeft(endsAt: number | undefined) {
   );
 }
 
-export const formatSeconds = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+const formatSeconds = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
 type Props = {
   endsAt: number | undefined;

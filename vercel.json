@@ -8,6 +8,9 @@
     },
     "realtime": { "root": ".", "runtime": "container", "entrypoint": "Dockerfile.realtime" }
   },
+  "schedules": {
+    "backup": { "schedule": "0 3 * * *", "root": ".", "entrypoint": "Dockerfile.realtime#backup", "run": ["node", "realtime/backup.ts"] }
+  },
   "rewrites": [
     { "source": "/socket.io/(.*)", "destination": { "service": "realtime" } },
     { "source": "/session", "destination": { "service": "realtime" } },

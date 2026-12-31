@@ -8,7 +8,7 @@ RUN npm ci
 # For "dev test" only: the same code, with a browser to visit the site.
 FROM packages AS test
 USER root
-RUN apk add --no-cache caddy chromium-headless-shell
+RUN apk add --no-cache caddy chromium-headless-shell postgresql18-client
 USER node
 COPY --chown=node:node . .
 
